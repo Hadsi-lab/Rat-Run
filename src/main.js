@@ -151,6 +151,7 @@ function overlay(html) {
     audio.click(); const a = b.dataset.act;
     if (a === 'resume') { hideOverlay(); }
     if (a === 'home') { hideOverlay(); show('home'); }
+    if (a === 'reset') { hideOverlay(); doReset(); }
   });
 }
 function hideOverlay() { $('#overlay').classList.add('hidden'); game.paused = false; }
@@ -186,8 +187,9 @@ $('#set-track').addEventListener('change', (e) => { state.settings.track = e.tar
 $('#set-volume').addEventListener('input', (e) => { state.settings.volume = +e.target.value; save(); audio.setVolume(+e.target.value); });
 $('#set-bright').addEventListener('input', (e) => { state.settings.brightness = +e.target.value; save(); applyBrightness(); });
 $('#set-reset').addEventListener('click', () => {
-  if (confirm('Start over? This deletes your cheese, gear and unlocked cities.')) { resetSave(); refreshRat(); renderSettings(); updateCheese(); applyBrightness(); toast('Fresh start!'); }
+  overlay(`<h2>Start over?</h2><p>This deletes your cheese, gear and unlocked cities.</p><button class="big-btn" data-act="reset">Yes, start over</button><button class="big-btn alt" data-act="resume">No, keep my stuff</button>`);
 });
+function doReset() { resetSave(); refreshRat(); renderSettings(); updateCheese(); applyBrightness(); audio.setVolume(state.settings.volume); audio.playTrack(state.settings.track); toast('Fresh start!'); }
 function applyBrightness() { renderer.toneMappingExposure = state.settings.brightness; }
 applyBrightness();
 audio.setVolume(state.settings.volume);
