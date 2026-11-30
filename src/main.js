@@ -181,7 +181,7 @@ function updateHud(o) {
   }
   if (o.duck !== undefined) $('#btn-duck').classList.toggle('active', o.duck);
   if (o.pov !== undefined) $('#btn-pov').classList.toggle('active', o.pov);
-  if (o.chasing !== undefined) { $('#hud-chase').classList.toggle('hidden', !o.chasing); $('#hud').classList.toggle('danger', o.chasing); }
+  if (o.chasing !== undefined) $('#hud').classList.toggle('danger', o.chasing);
 }
 function updateMoonLeft(left) {
   $('#hud-moon').textContent = `🌕 ${left} left`;

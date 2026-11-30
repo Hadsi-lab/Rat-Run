@@ -80,14 +80,7 @@ export function buildChef(outfit) {
         const shades = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.13, 0.05), dark); shades.position.set(0, 0.11, 0.46); head.add(shades);
         const zinc = new THREE.Mesh(sph(0.135), white); zinc.position.copy(nose.position); head.add(zinc); nose.visible = false;
       } else {
-        const hat = hatOn(new THREE.Group(), 0.32);
-        hat.add(new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.45, 0.25, 22), mat('#b5895a')));
-        const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 0.04, 26), mat('#b5895a')); brim.position.y = -0.1; hat.add(brim);
-        for (let i = 0; i < 8; i++) {
-          const a = (i / 8) * PI * 2, cork = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.14, 8), mat('#c9a26b'));
-          cork.position.set(Math.cos(a) * 0.68, -0.32, Math.sin(a) * 0.68); hat.add(cork);
-          const str = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.22, 4), dark); str.position.set(Math.cos(a) * 0.68, -0.18, Math.sin(a) * 0.68); hat.add(str);
-        }
+        const shades = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.13, 0.05), mat('#6b3e26')); shades.position.set(0, 0.11, 0.46); head.add(shades);
       }
     } break;
     case 'tokyo': {
@@ -103,22 +96,17 @@ export function buildChef(outfit) {
       for (const s of [-1, 1]) { const sh = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.08, 0.7), mat('#3d405b')); sh.position.set(0.55 * s, 2.0, 0); sh.rotation.z = -0.25 * s; rig.add(sh); }
       pants(mat('#3d405b'), 0.36);
       const obi = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.88, 0.18, 24), mat('#14213d')); obi.position.y = 0.95; rig.add(obi);
-      const knot = new THREE.Mesh(new THREE.CapsuleGeometry(0.08, 0.3, 4, 8), dark); knot.position.set(0, 0.5, -0.1); knot.rotation.x = PI / 2; head.add(knot);
       shoes(mat('#8b5a2b'), true);
     } break;
     case 'paris': {
       const shirt = new THREE.MeshStandardMaterial({ map: stripes('#ffffff', '#1d3557', 6), roughness: 0.8 }); torso(shirt, 0.66); sleeves(shirt, 0.6);
       pants(mat('#222222'));
-      const beret = hatOn(new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.45, 0.14, 22), mat('#111111')), 0.4); beret.rotation.z = 0.2;
       const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.1, 8, 20), mat('#d62828')); scarf.rotation.x = PI / 2; scarf.position.y = 2.05; rig.add(scarf);
       shoes(mat('#3b2416'));
     } break;
     case 'lyon': {
       torso(white, 0.75); sleeves(white, 0.6); pants(mat('#333333'));
       for (let i = 0; i < 2; i++) for (const s of [-1, 1]) { const b = new THREE.Mesh(sph(0.05), dark); b.position.set(0.22 * s, 1.85 - i * 0.3, 0.82 - i * 0.03); rig.add(b); }
-      const hat = hatOn(new THREE.Group(), 0.38);
-      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.38, 0.45, 22), white); tube.position.y = 0.15; hat.add(tube);
-      const puff = new THREE.Mesh(sph(0.55), white); puff.scale.set(1, 0.6, 1); puff.position.y = 0.5; hat.add(puff);
       const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.09, 8, 20), mat('#d62828')); scarf.rotation.x = PI / 2; scarf.position.y = 2.05; rig.add(scarf);
       shoes(dark);
     } break;
@@ -132,18 +120,21 @@ export function buildChef(outfit) {
     case 'venice': {
       const shirt = new THREE.MeshStandardMaterial({ map: stripes('#ffffff', '#c1121f', 6), roughness: 0.8 }); torso(shirt, 0.66); sleeves(shirt, 0.3);
       pants(mat('#111111'));
-      const hat = hatOn(new THREE.Group(), 0.36);
-      hat.add(new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.42, 0.22, 22), mat('#e9c46a')));
-      const brim = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 0.04, 26), mat('#e9c46a')); brim.position.y = -0.1; hat.add(brim);
-      const rib = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.43, 0.08, 22), mat('#c1121f')); rib.position.y = -0.04; hat.add(rib);
       const mask = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.18, 0.05), mat('#ffd700', { metalness: 0.6, roughness: 0.3 })); mask.position.set(0, 0.11, 0.46); head.add(mask);
       shoes(dark);
     } break;
   }
 
+  // every chef wears a tall white chef's hat
+  const toque = hatOn(new THREE.Group(), 0.36);
+  const band = new THREE.Mesh(new THREE.CylinderGeometry(0.43, 0.4, 0.5, 24), white); band.position.y = 0.18; toque.add(band);
+  for (let i = 0; i < 6; i++) { const a = (i / 6) * PI * 2, puff = new THREE.Mesh(sph(0.3), white); puff.position.set(Math.cos(a) * 0.28, 0.6, Math.sin(a) * 0.28); toque.add(puff); }
+  const top = new THREE.Mesh(sph(0.36), white); top.scale.set(1, 0.7, 1); top.position.y = 0.68; toque.add(top);
+  for (const o of [band, top]) o.castShadow = true;
+
   // "!" when he spots you
   const alert = new THREE.Mesh(new THREE.ConeGeometry(0.12, 0.5, 8), mat('#ff1f1f', { emissive: '#ff0000', emissiveIntensity: 1 }));
-  alert.rotation.x = PI; alert.position.y = 3.7; alert.visible = false; root.add(alert);
+  alert.rotation.x = PI; alert.position.y = 4.3; alert.visible = false; root.add(alert);
   const dotM = new THREE.Mesh(sph(0.1), alert.material); dotM.position.y = -0.4; alert.add(dotM);
 
   root.traverse((o) => { if (o.isMesh) o.castShadow = true; });
@@ -159,5 +150,5 @@ export function animateChef(c, t, move, chasing) {
   c.rig.rotation.z = Math.sin(t * sp) * 0.06 * move;
   c.rig.position.y = Math.abs(Math.sin(t * sp)) * 0.08 * move;
   c.alert.visible = chasing;
-  c.alert.position.y = 3.7 + Math.sin(t * 8) * 0.1;
+  c.alert.position.y = 4.3 + Math.sin(t * 8) * 0.1;
 }
