@@ -110,13 +110,11 @@ export class Game {
     return lost;
   }
 
-  // stepped on, hit by a car, knocked over: lose a bit of cheese and keep going
-  hurt(amount, msg, sound) {
-    const lost = Math.min(state.cheese, amount);
-    state.cheese -= lost; this.cityCheese = Math.max(0, this.cityCheese - lost); save();
-    this.inv = 2.5; this.stun = 0.8;
+  // bumped by a car, a person or a dog: no cheese lost, just knocked onto your back for a moment
+  knockOver(msg, sound) {
+    this.inv = 2.6; this.stun = 1.3; this.squashT = 1.3; this.duck = false; this.setRiding(false);
     audio[sound]?.();
-    this.hooks.onHurt(lost ? `${msg} -${lost} 🧀` : msg);
+    this.hooks.onHurt(msg);
   }
 
   stop() {
@@ -242,8 +240,13 @@ export class Game {
     const r = this.rat;
     r.root.position.copy(p); r.root.rotation.y = this.facing;
     animateRat(r, this.t, this.duck ? this.moveAmt * 0.5 : this.moveAmt, !this.onGround, { thrust });
-    if (this.squashT > 0) r.rig.scale.set(s * 1.4, s * 0.25, s * 1.2);
-    else if (this.duck) r.rig.scale.set(s * 1.1, s * 0.7, s * 1.05);
+    r.rig.rotation.z = 0;
+    if (this.squashT > 0) { // lying on its back, legs wiggling in the air
+      r.rig.scale.setScalar(s); r.rig.rotation.z = Math.PI; r.rig.position.y = 0.58 * s;
+      r.pivot.rotation.x = 0; r.tail.rotation.x = -0.3;
+      for (const [i, L] of r.legs.entries()) L.p.rotation.x = Math.sin(this.t * 24 + i * 1.7) * 0.7;
+      r.head.rotation.x = Math.sin(this.t * 6) * 0.2;
+    } else if (this.duck) r.rig.scale.set(s * 1.1, s * 0.7, s * 1.05);
     else r.rig.scale.setScalar(s);
     r.root.visible = !this.pov && !(this.inv > 0 && this.squashT <= 0 && Math.floor(this.t * 12) % 2);
 
@@ -294,7 +297,7 @@ export class Game {
           const side = Math.sign(across) || 1, push = 9;
           if (c.axis === 'x') this.push.set(c.dir * 4, side * push); else this.push.set(side * push, c.dir * 4);
           this.vy = 5; this.onGround = false;
-          this.hurt(10, '🚗 Hit by a car!', 'honk');
+          this.knockOver('🚗 Bonk! A car knocked you over!', 'honk');
         }
       }
     }
@@ -309,7 +312,7 @@ export class Game {
       h.model.root.visible = near;
       if (near) animateHuman(h.model, this.t * h.speed / 2, h.phase);
       if (this.inv <= 0 && !this.done && p.y < 0.6 && Math.hypot(x - p.x, z - p.z) < 0.6) {
-        this.squashT = 1; this.hurt(5, '👟 Someone stepped on you!', 'squish');
+        this.push.set((p.x - x) * 6, (p.z - z) * 6); this.knockOver('👟 Oops! Someone kicked you over!', 'squish');
       }
     }
 
@@ -407,8 +410,8 @@ export class Game {
       if (P.harmful) { this.paused = true; audio.caught(); this.hooks.onCaught(e.kind); }
       else { // a dog bowls you over, then gets bored
         const k = 1 / (dist || 1); this.push.set((p.x - cp.x) * k * 8, (p.z - cp.z) * k * 8); this.vy = 4; this.onGround = false;
-        this.inv = 1.5; this.stun = 0.7; e.mode = 'patrol'; e.bored = 6; e.node = e.patrol ? null : this.nearestNode(cp);
-        audio.bark(); this.hooks.toast('🐶 Woof! A dog knocked you over!');
+        e.mode = 'patrol'; e.bored = 6; e.node = e.patrol ? null : this.nearestNode(cp);
+        this.knockOver('🐶 Woof! A dog knocked you over!', 'bark');
       }
     }
     return e.mode === 'chase';

@@ -9,7 +9,7 @@ A 3D browser game. You're a rat running around cities, collecting cheese and hun
 - Then a flying saucer takes you to **the Cheese Moon** 🌕
 
 Watch out for the **evil chef** (dressed for each city) and **cats**. If they catch you, you lose everything you got in that city, including its cheese. Gear you bought is safe.
-**Dogs** chase you and knock you over. **People** can step on you (-5 cheese) and **cars** can hit you (-10 cheese). Cars drive on the left in Australia and Japan.
+**Dogs**, **people** and **cars** can knock you onto your back for a moment, but you don't lose any cheese. Cars drive on the left in Australia and Japan.
 
 ## Play
 
