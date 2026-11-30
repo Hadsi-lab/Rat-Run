@@ -232,7 +232,7 @@ export function buildRat(look, gear = {}) {
 
 // Animate the rat. move = 0..1 running amount.
 export function animateRat(r, t, move, air, opts = {}) {
-  const onBoard = !!r.board;
+  const onBoard = !!(r.board && r.board.visible);
   const sw = Math.sin(t * 13) * 0.9 * move;
   if (air) {
     r.legL.rotation.x = -0.7; r.legR.rotation.x = -0.4;

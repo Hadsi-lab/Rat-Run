@@ -1,11 +1,11 @@
 // Save data (kept in the browser's localStorage).
-const KEY = 'ratrun-save-v1';
+const KEY = 'ratrun-save-v2';
 
 export const DEFAULTS = {
   cheese: 0,
   unlocked: 0,          // highest level index the player can play
   owned: {},            // gear bought with cheese
-  gear: {},             // gear switched on
+  item: null,           // gear on the ITEM button
   look: {
     fur: '#a7a7ad',
     skin: '#ffb3c6',      // ears, nose, hands, feet, tail
@@ -49,4 +49,5 @@ export function resetSave() {
   save();
 }
 
-export const gearOn = (id) => !!(state.owned[id] && state.gear[id]);
+export const itemOn = () => (state.item && state.owned[state.item] ? state.item : null);
+export const gearObj = () => { const i = itemOn(); return i ? { [i]: true } : {}; };

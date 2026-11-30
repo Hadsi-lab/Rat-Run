@@ -2,9 +2,13 @@
 const keys = new Set();
 const joyMove = { x: 0, y: 0 }, joyLook = { x: 0, y: 0 };
 let jumpBtn = false, jumpPressed = false, dragX = 0, dragY = 0;
+let itemBtn = false, itemPressed = false, duckPressed = false, povPressed = false;
 
 addEventListener('keydown', (e) => {
   if (e.code === 'Space') { if (!keys.has('Space')) jumpPressed = true; e.preventDefault(); }
+  if (e.code === 'KeyF' && !keys.has('KeyF')) itemPressed = true;
+  if (e.code === 'KeyC' && !keys.has('KeyC')) duckPressed = true;
+  if (e.code === 'KeyV' && !keys.has('KeyV')) povPressed = true;
   keys.add(e.code);
 });
 addEventListener('keyup', (e) => keys.delete(e.code));
@@ -30,7 +34,12 @@ export function setupJoystick(el, target) {
   el.addEventListener('pointerup', end); el.addEventListener('pointercancel', end);
 }
 
-export function setupControls({ move, look, jump, lookArea }) {
+export function setupControls({ move, look, jump, lookArea, item, duck, pov }) {
+  item.addEventListener('pointerdown', (e) => { itemBtn = true; itemPressed = true; item.setPointerCapture(e.pointerId); e.preventDefault(); });
+  const iup = () => { itemBtn = false; };
+  item.addEventListener('pointerup', iup); item.addEventListener('pointercancel', iup);
+  duck.addEventListener('pointerdown', (e) => { duckPressed = true; e.preventDefault(); });
+  pov.addEventListener('click', () => { povPressed = true; });
   setupJoystick(move, joyMove);
   setupJoystick(look, joyLook);
   jump.addEventListener('pointerdown', (e) => { jumpBtn = true; jumpPressed = true; jump.setPointerCapture(e.pointerId); e.preventDefault(); });
@@ -54,9 +63,10 @@ export function readInput() {
   let lx = joyLook.x, ly = joyLook.y;
   if (keys.has('ArrowLeft') || keys.has('KeyQ')) lx -= 1;
   if (keys.has('ArrowRight') || keys.has('KeyE')) lx += 1;
-  const out = { mx, my, lx: Math.max(-1, Math.min(1, lx)), ly, jumpHeld: jumpBtn || keys.has('Space'), jumpPressed, dragX, dragY };
-  jumpPressed = false; dragX = dragY = 0;
+  const out = { mx, my, lx: Math.max(-1, Math.min(1, lx)), ly, jumpHeld: jumpBtn || keys.has('Space'), jumpPressed, dragX, dragY,
+    itemHeld: itemBtn || keys.has('KeyF'), itemPressed, duckPressed, povPressed };
+  jumpPressed = itemPressed = duckPressed = povPressed = false; dragX = dragY = 0;
   return out;
 }
 
-export function resetInput() { joyMove.x = joyMove.y = joyLook.x = joyLook.y = 0; jumpBtn = false; jumpPressed = false; dragX = dragY = 0; }
+export function resetInput() { joyMove.x = joyMove.y = joyLook.x = joyLook.y = 0; jumpBtn = false; jumpPressed = false; dragX = dragY = 0; itemBtn = itemPressed = duckPressed = povPressed = false; }

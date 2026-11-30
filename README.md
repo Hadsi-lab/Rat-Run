@@ -2,9 +2,13 @@
 
 A 3D browser game. You're a rat running around cities, collecting cheese and hunting for the hidden key that unlocks the next city.
 
+- **Australia:** Sydney → Melbourne
+- **Japan:** Tokyo → Kyoto
 - **France:** Paris → Lyon
 - **Italy:** Rome → Venice
 - Then a flying saucer takes you to **the Cheese Moon** 🌕
+
+Watch out for the **evil chef** in every city (dressed for that city). If he catches you, you lose everything you got in that city, including its cheese. Gear you bought is safe.
 
 ## Play
 
@@ -22,13 +26,17 @@ Then go to http://localhost:8000. To play on a phone, open that address from the
 |---|---|---|
 | Run | Left joystick | WASD / arrow keys |
 | Turn camera | Right joystick, or drag the screen | Q/E, ←/→, or drag with the mouse |
-| Jump | ⬆ button | Space |
+| Jump | Jump | Space |
+| Duck (hide from the chef) | Duck | C |
+| Use your gear | Item | F |
+| First-person view | POV | V |
 
 ## How it works
 
 - **Cheese** is everywhere. Run into it to collect it (coin sound!). Gold cheese is worth 5.
-- **Keys** are hidden: on a rooftop you climb with crates, in the middle of a hedge maze, or behind a tiny rat hole. The hiding spot moves every time you play a city.
-- **Shop:** spend cheese on gear: skateboard, spring shoes, cheese magnet, key sniffer, jetpack.
+- **Keys** are only in your newest city. They're hidden: on a rooftop you climb with crates, in the middle of a hedge maze, or behind a tiny rat hole. The hiding spot moves every time you play a city.
+- **Shop:** spend cheese on gear: skateboard, spring shoes, cheese bait, cheese magnet, key sniffer, jetpack. Pick which one is on your ITEM button in **Items**.
+- **Map:** swipe to spin the Earth and tap an unlocked city to teleport there.
 - **Customise:** tap your rat on the home screen. Outfits, colours, hair, size and fur designs are all free.
 - **Settings:** music track, volume, brightness.
 
@@ -38,9 +46,11 @@ Progress saves automatically in the browser.
 
 | File | What it does |
 |---|---|
-| `src/main.js` | Screens, menus, shop, level select, render loop |
-| `src/game.js` | Player movement, physics, camera, collecting |
+| `src/main.js` | Screens, menus, shop, items, loading screen, render loop |
+| `src/game.js` | Player movement, physics, camera, collecting, chef AI |
 | `src/world.js` | Builds the cities, key hiding spots and the moon |
+| `src/chef.js` | The evil chef, his outfits and animation |
+| `src/globe.js` | The spinning Earth map |
 | `src/rat.js` | The rat model, outfits, hair and gear |
 | `src/customise.js` | Customise screen and colour picker |
 | `src/audio.js` | Sound effects and music, made in code |

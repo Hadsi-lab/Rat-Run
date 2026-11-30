@@ -282,8 +282,10 @@ function keyHole(w, L, M, cx, cz, br) {
 // ---------- landmarks ----------
 function landmark(w, L, M, cx, cz) {
   w.box(cx, 0, cz, B, CURB, B, M.walk, { cast: false });
-  if (L.landmark === 'tower') {
-    const m = std('#7a6a58', { roughness: 0.6, metalness: 0.3 });
+  if (L.landmark === 'tower' || L.landmark === 'redtower') {
+    const red = L.landmark === 'redtower';
+    const m = std(red ? '#e63922' : '#7a6a58', { roughness: 0.6, metalness: 0.3 });
+    const m2 = red ? std('#ffffff', { roughness: 0.6 }) : m;
     const up = new THREE.Vector3(0, 1, 0);
     for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
       const a = new THREE.Vector3(sx * 6, 0, sz * 6), b = new THREE.Vector3(sx * 1.6, 15, sz * 1.6);
@@ -292,11 +294,58 @@ function landmark(w, L, M, cx, cz) {
       leg.quaternion.setFromUnitVectors(up, dir.normalize());
       w.col(cx + sx * 6 - 1, cx + sx * 6 + 1, cz + sz * 6 - 1, cz + sz * 6 + 1, 0, 3);
     }
-    w.box(cx, 6, cz, 10, 0.7, 10, m, { collide: false });
-    w.box(cx, 14.5, cz, 4.4, 0.6, 4.4, m, { collide: false });
+    w.box(cx, 6, cz, 10, 0.7, 10, m2, { collide: false });
+    w.box(cx, 14.5, cz, 4.4, 0.6, 4.4, m2, { collide: false });
+    if (red) w.box(cx, 20, cz, 2.6, 0.5, 2.6, m2, { collide: false });
     w.mesh(new THREE.CylinderGeometry(0.4, 2, 12, 4), m, cx, 21, cz, { ry: PI / 4 });
     w.mesh(new THREE.CylinderGeometry(0.08, 0.4, 5, 6), m, cx, 29.5, cz);
     for (let i = 0; i < 10; i++) { const a = (i / 10) * PI * 2; w.cheese(cx + Math.cos(a) * 3, cz + Math.sin(a) * 3, { gold: i === 0 }); }
+  } else if (L.landmark === 'opera') {
+    // harbour water + white sail shells
+    w.box(cx, 0.02, cz + 6, B, 0.13, 10, M.water, { collide: false, cast: false });
+    w.box(cx, CURB, cz - 1, 16, 1.2, 8, std('#d9b38c'));
+    const shell = std('#fbfbf8', { roughness: 0.4 });
+    [[-5, 4.5, 0.2], [-1.5, 5.5, 0.1], [2, 6.5, 0], [5.5, 4, -0.1]].forEach(([x, r, tilt]) => {
+      const sh = w.mesh(new THREE.SphereGeometry(r, 18, 10, 0, PI, 0, PI / 2), shell, cx + x, CURB + 1.2, cz - 1, { scale: [0.45, 1, 1] });
+      sh.rotation.set(0, PI / 2, tilt); sh.material.side = THREE.DoubleSide;
+    });
+    w.col(cx - 8, cx + 8, cz - 5, cz + 3, 0, CURB + 1.2);
+    for (let i = 0; i < 10; i++) w.cheese(cx - 7 + i * 1.6, cz + 2, { y: CURB + 1.2, gold: i === 4 });
+    for (let i = 0; i < 6; i++) w.cheese(cx - 9 + i * 3.5, cz - 8);
+  } else if (L.landmark === 'clock') {
+    // a big station building with a clock tower and green dome
+    const tx = cx, tz = cz - 4;
+    building(w, M, tx, tz, 16, 6, 7, '#d9a441');
+    building(w, M, tx - 6, tz + 0.5, 3, 3, 14, '#d9a441');
+    const face = w.mesh(new THREE.CylinderGeometry(1.1, 1.1, 0.1, 24), std('#ffffff', { emissive: '#fff8d0', emissiveIntensity: 0.4 }), tx - 6, CURB + 11.5, tz + 2.05, { rx: PI / 2, cast: false });
+    face.userData.noMerge = true;
+    w.mesh(new THREE.SphereGeometry(3, 20, 12, 0, PI * 2, 0, PI / 2), std('#5f9e7a'), tx + 2, CURB + 7, tz);
+    // tram on its tracks
+    w.box(cx, 0.02, cz + 5, B, 0.04, 0.2, M.metal, { collide: false, cast: false });
+    w.box(cx, 0.02, cz + 6.4, B, 0.04, 0.2, M.metal, { collide: false, cast: false });
+    w.box(cx + 2, CURB, cz + 5.7, 7, 2.2, 2, std('#3d8f4f'));
+    w.box(cx + 2, CURB + 1.2, cz + 5.7, 7.05, 0.6, 2.05, std('#f2c94c'), { collide: false });
+    w.cheese(cx + 2, cz + 5.7, { y: CURB + 2.2, gold: true });
+    for (let i = 0; i < 10; i++) w.cheese(cx - 9 + i * 2, cz + 9);
+  } else if (L.landmark === 'pagoda') {
+    const wood = std('#8c2f1b'), roofM = std('#2f2f35');
+    for (let i = 0; i < 5; i++) {
+      const sz = 6 - i * 0.8, y = CURB + i * 2.6;
+      w.box(cx, y, cz, sz, 2.1, sz, wood, { collide: i === 0 });
+      w.mesh(new THREE.ConeGeometry(sz * 0.95, 1.2, 4, 1), roofM, cx, y + 2.6, cz, { ry: PI / 4 });
+    }
+    w.mesh(new THREE.CylinderGeometry(0.08, 0.15, 3, 6), std('#c9a227', { metalness: 0.6 }), cx, CURB + 14.5, cz);
+    // a row of red torii gates
+    const torii = std('#d62828');
+    for (let i = 0; i < 5; i++) {
+      const z = cz + 4.5 + i * 1.4;
+      for (const s of [-1, 1]) w.mesh(new THREE.CylinderGeometry(0.18, 0.2, 3, 10), torii, cx + 1.6 * s, CURB + 1.5, z);
+      w.box(cx, CURB + 2.8, z, 4.4, 0.3, 0.4, torii, { collide: false });
+      w.box(cx, CURB + 3.2, z, 5, 0.3, 0.5, std('#1b1b1b'), { collide: false });
+      for (const s of [-1, 1]) w.col(cx + 1.6 * s - 0.2, cx + 1.6 * s + 0.2, z - 0.2, z + 0.2, 0, CURB + 3);
+      w.cheese(cx, z);
+    }
+    for (let i = 0; i < 8; i++) { const a = (i / 8) * PI * 2; w.cheese(cx + Math.cos(a) * 5, cz + Math.sin(a) * 5 - 1, { gold: i === 0 }); }
   } else if (L.landmark === 'fountain') {
     w.mesh(new THREE.CylinderGeometry(5, 5.2, 0.8, 32), M.stone, cx, CURB + 0.4, cz);
     w.mesh(new THREE.CylinderGeometry(4.6, 4.6, 0.1, 32), M.water, cx, CURB + 0.78, cz, { cast: false });
@@ -332,7 +381,7 @@ function landmark(w, L, M, cx, cz) {
 }
 
 // ---------- full city ----------
-export function buildCity(L, idx) {
+export function buildCity(L, idx, hasKey = true) {
   const w = new World(); w.sky = L.sky; w.fog = L.fog; w.half = HALF - 0.8;
   const R = mulberry32(9001 + idx * 131);
   const M = {
@@ -373,7 +422,7 @@ export function buildCity(L, idx) {
     const cx = blockC(i), cz = blockC(j), br = mulberry32(idx * 1000 + i * 31 + j * 7 + 1);
     const isPark = R() < 0.2;
     if (i === 2 && j === 2) landmark(w, L, M, cx, cz);
-    else if (i === ki && j === kj) ({ roof: keyRoof, maze: keyMaze, hole: keyHole })[L.strategy](w, L, M, cx, cz, br);
+    else if (hasKey && i === ki && j === kj) ({ roof: keyRoof, maze: keyMaze, hole: keyHole })[L.strategy](w, L, M, cx, cz, br);
     else if (isPark) parkBlock(w, M, cx, cz, br);
     else buildingBlock(w, L, M, cx, cz, br);
     lamp(w, M, cx - 10.4, cz - 10.4); lamp(w, M, cx + 10.4, cz + 10.4);
@@ -386,7 +435,7 @@ export function buildCity(L, idx) {
     for (let i = 0; i < n; i++) {
       const t = -HALF + 6 + R() * (T - 12), off = (R() < 0.5 ? -1 : 1) * 2.6;
       const x = alongX ? t : streetC(k) + off, z = alongX ? streetC(k) + off : t;
-      if (Math.hypot(x - spawn.x, z - spawn.z) < 8 || w.solid(x, z, 1.5)) continue;
+      if (Math.hypot(x - spawn.x, z - spawn.z) < 8 || w.solid(x, z, 1.5) || Math.abs(((t + HALF - S / 2) % (B + S) + (B + S)) % (B + S)) < 6 || Math.abs(((t + HALF - S / 2) % (B + S) + (B + S)) % (B + S)) > B + S - 6) continue;
       car(w, M, x, z, alongX, CAR_COLORS[Math.floor(R() * CAR_COLORS.length)]);
       if (R() < 0.5) w.cheese(x, z, { y: 1.5, gold: R() < 0.4 });
     }
@@ -402,6 +451,12 @@ export function buildCity(L, idx) {
     }
   }
   w.spawn.copy(spawn); w.spawnYaw = 0;
+  // street intersections the chef walks between
+  w.nodes = [];
+  for (let a = 0; a <= N; a++) for (let b = 0; b <= N; b++) w.nodes.push({ a, b, x: streetC(a), z: streetC(b) });
+  w.nodeAt = (a, b) => w.nodes.find((n) => n.a === a && n.b === b);
+  const far = w.nodes.filter((n) => Math.hypot(n.x - spawn.x, n.z - spawn.z) > 50);
+  w.chefSpawn = far[Math.floor(Math.random() * far.length)];
   w.finalize();
   return w;
 }

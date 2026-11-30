@@ -1,11 +1,12 @@
-// Wires everything together: screens, the menu rat preview, the game and the cutscene.
+// Wires everything together: screens, the menu rat, the map, the game and the cutscene.
 import * as THREE from 'three';
-import { state, save, resetSave, gearOn } from './state.js';
+import { state, save, resetSave, itemOn, gearObj } from './state.js';
 import { GEAR, LEVELS } from './items.js';
 import { buildRat, animateRat } from './rat.js';
 import { initCustomise } from './customise.js';
 import { Game } from './game.js';
 import { Cutscene } from './cutscene.js';
+import { Globe } from './globe.js';
 import { setupControls } from './input.js';
 import * as audio from './audio.js';
 
@@ -18,49 +19,72 @@ renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.LinearToneMapping;
 renderer.setClearColor(0x000000, 0);
 
-// ---------- menu preview (the rat on the home & customise screens) ----------
+// ---------- menu rat ----------
 const pScene = new THREE.Scene();
 const pCam = new THREE.PerspectiveCamera(35, 1, 0.1, 50);
 pScene.add(new THREE.HemisphereLight('#ffffff', '#bba070', 1.4));
-const key = new THREE.DirectionalLight('#ffffff', 1.6); key.position.set(2, 4, 3); pScene.add(key);
-const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1, 0.15, 40), new THREE.MeshStandardMaterial({ color: '#ffd447', roughness: 0.5 }));
-pedestal.position.y = -0.075; pScene.add(pedestal);
+const keyLight = new THREE.DirectionalLight('#ffffff', 1.6); keyLight.position.set(2, 4, 3); pScene.add(keyLight);
+const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1, 0.12, 40), new THREE.MeshStandardMaterial({ color: '#7fbf5a', roughness: 0.9 }));
+pedestal.position.y = -0.06; pScene.add(pedestal);
 let pRat = null, pYaw = 0.5, pDragging = false;
 function refreshRat() {
   if (pRat) pScene.remove(pRat.root);
-  const gear = Object.fromEntries(GEAR.map((g) => [g.id, gearOn(g.id)]));
-  pRat = buildRat(state.look, gear); pScene.add(pRat.root);
+  pRat = buildRat(state.look, gearObj()); pScene.add(pRat.root);
+  if (pRat.board) { pRat.board.visible = false; pRat.baseY = 0; }
 }
 refreshRat();
 
-// ---------- screens ----------
-let mode = 'menu';
+// ---------- game, globe, cutscene ----------
+let mode = 'menu', returnTo = 'home';
 const game = new Game({
   onCheese: (v, left) => { updateCheese(); popCheese(v); if (game.level?.moon) updateMoonLeft(left); },
   onKey: (idx) => keyFound(idx),
+  onCaught: () => chefCaught(),
   hud: (o) => updateHud(o),
+  toast: (m) => toast(m),
 });
 const cutscene = new Cutscene();
+const globe = new Globe($('#map-labels'), (i) => { audio.click(); startLevel(i); });
+globe.bind($('#map-slot'));
 
+// ---------- screens ----------
 function show(id) {
   document.querySelectorAll('.screen').forEach((s) => s.classList.toggle('active', s.id === id));
-  mode = id === 'hud' ? 'game' : id === 'cutscene' ? 'cutscene' : 'menu';
-  if (mode === 'menu' && game.running) game.stop();
+  mode = id === 'hud' ? 'game' : id === 'cutscene' ? 'cutscene' : id === 'loading' ? 'loading' : 'menu';
+  document.body.classList.toggle('space', id === 'map');
   if (id === 'customise') custom.open();
   if (id === 'shop') renderShop();
-  if (id === 'levels') renderLevels();
+  if (id === 'items') renderItems();
   if (id === 'settings') renderSettings();
+  if (id === 'map') globe.refresh(state.unlocked);
+  if (id === 'home') renderHome();
   updateCheese();
 }
-document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => { audio.click(); show(b.dataset.go); }));
+const inGame = () => game.running && !game.done;
+// nav buttons remember where to come back to (home, or straight back into the game)
+document.querySelectorAll('[data-go]').forEach((b) => b.addEventListener('click', () => {
+  audio.click(); returnTo = b.closest('#hud') ? 'hud' : 'home'; show(b.dataset.go);
+}));
+document.querySelectorAll('[data-back]').forEach((b) => b.addEventListener('click', () => { audio.click(); goBack(); }));
+function goBack() {
+  if (returnTo === 'hud' && inGame()) { refreshGameItem(); show('hud'); } else show('home');
+}
 
 function updateCheese() { document.querySelectorAll('.cheese-count').forEach((e) => (e.textContent = state.cheese)); }
 
-// home: tap the rat to customise
-$('#home-slot').addEventListener('click', () => { audio.click(); show('customise'); });
-$('#btn-play').addEventListener('click', () => { audio.click(); show('levels'); });
+// ---------- home / pause ----------
+function renderHome() {
+  const L = inGame() ? game.level : LEVELS[state.unlocked];
+  $('#btn-resume').textContent = !inGame() && state.unlocked === 0 && state.cheese === 0 ? 'PLAY' : 'RESUME';
+  $('#home-where').textContent = `${L.flag} ${L.city}`;
+}
+$('#home-slot').addEventListener('click', () => { audio.click(); returnTo = 'home'; show('customise'); });
+$('#btn-resume').addEventListener('click', () => {
+  audio.click();
+  if (inGame()) { refreshGameItem(); show('hud'); } else startLevel(state.unlocked);
+});
+$('#btn-pause').addEventListener('click', () => { audio.click(); show('home'); });
 
-// customise: drag to spin the rat
 const custom = initCustomise($('#cust-tabs'), $('#cust-body'), refreshRat);
 {
   const slot = $('#cust-slot'); let lx = 0;
@@ -69,59 +93,84 @@ const custom = initCustomise($('#cust-tabs'), $('#cust-body'), refreshRat);
   slot.addEventListener('pointerup', () => { pDragging = false; });
 }
 
-// ---------- shop ----------
+// ---------- shop & items ----------
 function renderShop() {
   $('#shop-grid').innerHTML = GEAR.map((g) => {
-    const owned = state.owned[g.id], on = state.gear[g.id];
-    const btn = owned ? `<span class="buy ${on ? 'on' : ''}">${on ? 'Using ✓' : 'Use'}</span>` : `<span class="buy price ${state.cheese < g.price ? 'poor' : ''}">🧀 ${g.price}</span>`;
+    const owned = state.owned[g.id];
+    const btn = owned ? `<span class="buy on">Owned ✓</span>` : `<span class="buy price ${state.cheese < g.price ? 'poor' : ''}">🧀 ${g.price}</span>`;
     return `<button class="shop-card ${owned ? 'owned' : ''}" data-id="${g.id}"><span class="ic">${g.icon}</span><b>${g.name}</b><small>${g.desc}</small>${btn}</button>`;
   }).join('');
-  document.querySelectorAll('.shop-card').forEach((b) => b.onclick = () => {
+  document.querySelectorAll('#shop-grid .shop-card').forEach((b) => b.onclick = () => {
     const g = GEAR.find((x) => x.id === b.dataset.id);
-    if (state.owned[g.id]) { state.gear[g.id] = !state.gear[g.id]; audio.click(); }
-    else if (state.cheese >= g.price) { state.cheese -= g.price; state.owned[g.id] = true; state.gear[g.id] = true; audio.buy(); toast(`You bought the ${g.name}! ${g.icon}`); }
+    if (state.owned[g.id]) { toast('You already have this. Pick it in Items 🎒'); return; }
+    if (state.cheese >= g.price) { state.cheese -= g.price; state.owned[g.id] = true; state.item = g.id; audio.buy(); toast(`You bought the ${g.name}! It's on your ITEM button.`); }
     else { audio.nope(); toast(`You need ${g.price - state.cheese} more cheese 🧀`); }
     save(); refreshRat(); renderShop(); updateCheese();
   });
 }
-
-// ---------- level select ----------
-function renderLevels() {
-  const byCountry = [];
-  LEVELS.forEach((L, i) => { let c = byCountry.find((x) => x.name === L.country); if (!c) byCountry.push(c = { name: L.country, flag: L.flag, levels: [] }); c.levels.push([L, i]); });
-  $('#level-list').innerHTML = byCountry.map((c) => `
-    <div class="country"><h3>${c.flag} ${c.name}</h3><div class="cities">${c.levels.map(([L, i]) => {
-      const locked = i > state.unlocked;
-      return `<button class="city ${locked ? 'locked' : ''} ${i === state.unlocked ? 'current' : ''}" data-i="${i}" ${locked ? 'disabled' : ''}>
-        <span class="ic">${locked ? '🔒' : L.moon ? '🌕' : i < state.unlocked ? '🔑' : '🏙️'}</span><b>${L.city}</b>${i === state.unlocked && !L.moon ? '<small>Find the key!</small>' : ''}</button>`;
-    }).join('')}</div></div>`).join('');
-  document.querySelectorAll('.city:not(.locked)').forEach((b) => b.onclick = () => { audio.click(); startLevel(+b.dataset.i); });
+function renderItems() {
+  $('#items-grid').innerHTML = GEAR.map((g) => {
+    const owned = state.owned[g.id], on = state.item === g.id;
+    return `<button class="shop-card ${owned ? '' : 'locked'} ${on ? 'selected' : ''}" data-id="${g.id}" ${owned ? '' : 'disabled'}><span class="ic">${g.icon}</span><b>${g.name}</b><small>${g.desc}</small><span class="buy ${on ? 'on' : ''}">${owned ? (on ? 'On ITEM ✓' : 'Use this') : `🔒 Shop 🧀${g.price}`}</span></button>`;
+  }).join('');
+  document.querySelectorAll('#items-grid .shop-card:not(.locked)').forEach((b) => b.onclick = () => {
+    state.item = state.item === b.dataset.id ? null : b.dataset.id; save(); audio.click(); refreshRat(); renderItems();
+  });
+}
+// swap the rat in the game when the item changed in a menu
+function refreshGameItem() {
+  if (!inGame() || game.item === itemOn()) return;
+  game.scene.remove(game.rat.root);
+  game.rat = buildRat(state.look, gearObj()); game.scene.add(game.rat.root);
+  game.item = itemOn(); game.setRiding(false);
+  updateHud({ level: game.level, item: game.item, hasKey: game.hasKey, moonLeft: game.level.moon ? game.total - game.got : null });
 }
 
+// ---------- loading & starting cities ----------
 function startLevel(i) {
   hideOverlay();
-  show('hud');
-  game.start(i);
-  resize();
-  const L = LEVELS[i];
-  if (L.moon) showBanner('🌕 The Cheese Moon!', 'You made it! The whole moon is cheese. Collect every last bit!');
-  else showBanner(`${L.flag} ${L.city}, ${L.country}`, 'Collect cheese and find the hidden key 🔑');
+  show('loading');
+  const t0 = performance.now();
+  requestAnimationFrame(() => requestAnimationFrame(() => {
+    game.start(i); resize();
+    setTimeout(() => {
+      show('hud');
+      const L = LEVELS[i];
+      if (L.moon) showBanner('🌕 The Cheese Moon!', 'You made it! Collect every last bit of cheese!');
+      else if (game.hasKey) showBanner(`${L.flag} ${L.city}, ${L.country}`, 'Find the hidden key 🔑 and watch out for the chef!');
+      else showBanner(`${L.flag} ${L.city}, ${L.country}`, 'You already found this key. Grab cheese, dodge the chef!');
+    }, Math.max(0, 1300 - (performance.now() - t0)));
+  }));
 }
 
 // ---------- HUD ----------
 function updateHud(o) {
   if (o.level) {
     $('#hud-level').textContent = `${o.level.flag} ${o.level.city}`;
-    $('#hud-sniff').classList.toggle('hidden', !o.gear.sniffer || o.level.moon);
-    $('#hud-fuel').classList.toggle('hidden', !o.gear.jetpack);
     $('#hud-moon').classList.toggle('hidden', o.moonLeft == null);
     if (o.moonLeft != null) updateMoonLeft(o.moonLeft);
+    const g = GEAR.find((x) => x.id === o.item);
+    $('#item-icon').textContent = g ? g.icon : '—';
+    $('#btn-item').classList.toggle('empty', !g);
+    $('#hud-fuel').classList.toggle('hidden', o.item !== 'jetpack');
   }
   if (o.fuel != null) $('#hud-fuel i').style.width = `${o.fuel * 100}%`;
-  if (o.sniff != null) {
-    const d = o.sniff, [txt, cls] = d < 12 ? ['🔥 HOT!', 'hot'] : d < 30 ? ['🙂 Warm', 'warm'] : d < 60 ? ['🧊 Cool', 'cool'] : ['🥶 Cold', 'cold'];
-    const el = $('#hud-sniff'); el.textContent = `👃 ${txt}`; el.className = `pill sniff ${cls}`;
+  const sn = $('#hud-sniff');
+  if (o.sniff !== undefined) {
+    if (o.sniff == null) sn.classList.add('hidden');
+    else {
+      const d = o.sniff, [txt, cls] = d < 12 ? ['🔥 HOT!', 'hot'] : d < 30 ? ['🙂 Warm', 'warm'] : d < 60 ? ['🧊 Cool', 'cool'] : ['🥶 Cold', 'cold'];
+      sn.textContent = `👃 ${txt}`; sn.className = `pill sniff ${cls}`;
+    }
   }
+  if (o.itemState) {
+    const s = o.itemState, b = $('#btn-item');
+    b.style.setProperty('--cd', s.cool > 0 ? `${(s.cool / s.max) * 360}deg` : '0deg');
+    b.classList.toggle('active', s.riding || s.magnet > 0);
+  }
+  if (o.duck !== undefined) $('#btn-duck').classList.toggle('active', o.duck);
+  if (o.pov !== undefined) $('#btn-pov').classList.toggle('active', o.pov);
+  if (o.chasing !== undefined) { $('#hud-chase').classList.toggle('hidden', !o.chasing); $('#hud').classList.toggle('danger', o.chasing); }
 }
 function updateMoonLeft(left) {
   $('#hud-moon').textContent = `🌕 ${left} left`;
@@ -135,27 +184,38 @@ function popCheese(v) {
   $('#hud').appendChild(el); setTimeout(() => el.remove(), 800);
   const pill = $('#hud .cheese-pill'); pill.classList.remove('bump'); void pill.offsetWidth; pill.classList.add('bump');
 }
-
 let bannerT = null;
 function showBanner(title, sub) {
   const b = $('#banner'); b.innerHTML = `<b>${title}</b><span>${sub}</span>`; b.classList.add('show');
   clearTimeout(bannerT); bannerT = setTimeout(() => b.classList.remove('show'), 3500);
 }
 let toastT = null;
-function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2200); }
+function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove('show'), 2400); }
 
-// ---------- overlay (pause, key found, travel) ----------
+// ---------- overlay ----------
 function overlay(html) {
   const o = $('#overlay'); o.querySelector('.card').innerHTML = html; o.classList.remove('hidden'); game.paused = true;
+  $('#banner').classList.remove('show');
   o.querySelectorAll('[data-act]').forEach((b) => b.onclick = () => {
     audio.click(); const a = b.dataset.act;
-    if (a === 'resume') { hideOverlay(); }
+    if (a === 'resume') hideOverlay();
     if (a === 'home') { hideOverlay(); show('home'); }
     if (a === 'reset') { hideOverlay(); doReset(); }
+    if (a === 'retry') {
+      const lost = game.caught(); hideOverlay(); updateCheese();
+      if (lost) toast(`-${lost} 🧀`);
+      showBanner(`${game.level.flag} ${game.level.city}`, 'Back to the start. Be sneaky this time!');
+    }
   });
 }
 function hideOverlay() { $('#overlay').classList.add('hidden'); game.paused = false; }
-$('#btn-pause').addEventListener('click', () => { audio.click(); overlay(`<h2>Paused</h2><button class="big-btn" data-act="resume">▶ Resume</button><button class="big-btn alt" data-act="home">🏠 Home</button>`); });
+
+function chefCaught() {
+  const lost = Math.min(state.cheese, game.cityCheese);
+  overlay(`<div class="big-emoji">👨‍🍳</div><h2>The chef got you!</h2>
+    <p>You lose everything from ${game.level.city}${lost ? `, including <b>${lost} 🧀</b>` : ''}. Your gear is safe.</p>
+    <button class="big-btn" data-act="retry">Try again</button>`);
+}
 
 function keyFound(idx) {
   const next = idx + 1, L = LEVELS[idx], N = LEVELS[next];
@@ -172,7 +232,7 @@ function travel(L, N, next) {
   const plane = N.country !== L.country;
   audio.whoosh();
   overlay(`<div class="travel ${plane ? 'plane' : 'train'}"><span>${plane ? '✈️' : '🚆'}</span></div>
-    <h2>${plane ? `Flying to ${N.flag} ${N.country}` : `Taking the train`}</h2><p>Next stop: <b>${N.city}</b></p>`);
+    <h2>${plane ? `Flying to ${N.flag} ${N.country}` : 'Taking the train'}</h2><p>Next stop: <b>${N.city}</b></p>`);
   setTimeout(() => startLevel(next), 2800);
 }
 $('#cutscene').addEventListener('click', () => cutscene.skip());
@@ -189,17 +249,15 @@ $('#set-bright').addEventListener('input', (e) => { state.settings.brightness = 
 $('#set-reset').addEventListener('click', () => {
   overlay(`<h2>Start over?</h2><p>This deletes your cheese, gear and unlocked cities.</p><button class="big-btn" data-act="reset">Yes, start over</button><button class="big-btn alt" data-act="resume">No, keep my stuff</button>`);
 });
-function doReset() { resetSave(); refreshRat(); renderSettings(); updateCheese(); applyBrightness(); audio.setVolume(state.settings.volume); audio.playTrack(state.settings.track); toast('Fresh start!'); }
+function doReset() { resetSave(); game.stop(); refreshRat(); renderSettings(); updateCheese(); applyBrightness(); audio.setVolume(state.settings.volume); audio.playTrack(state.settings.track); returnTo = 'home'; toast('Fresh start!'); }
 function applyBrightness() { renderer.toneMappingExposure = state.settings.brightness; }
 applyBrightness();
 audio.setVolume(state.settings.volume);
 audio.playTrack(state.settings.track); // starts once audio is unlocked by a tap
-
-// browsers need a tap before sound can play
-addEventListener('pointerdown', () => { audio.initAudio(); }, { once: false, passive: true });
+addEventListener('pointerdown', () => { audio.initAudio(); }, { passive: true });
 addEventListener('keydown', () => { audio.initAudio(); });
 
-setupControls({ move: $('#joy-move'), look: $('#joy-look'), jump: $('#btn-jump'), lookArea: $('#look-area') });
+setupControls({ move: $('#joy-move'), look: $('#joy-look'), jump: $('#btn-jump'), lookArea: $('#look-area'), item: $('#btn-item'), duck: $('#btn-duck'), pov: $('#btn-pov') });
 
 // ---------- render loop ----------
 let W = 0, Hh = 0;
@@ -208,6 +266,22 @@ function resize() {
   game.resize(W, Hh); cutscene.resize(W, Hh);
 }
 addEventListener('resize', resize); resize();
+
+function renderSlot(slot, dt, t) {
+  const r = slot.getBoundingClientRect();
+  if (r.width <= 0 || r.height <= 0) return;
+  const y = Hh - r.bottom;
+  renderer.setScissorTest(true);
+  renderer.setScissor(r.left, y, r.width, r.height); renderer.setViewport(r.left, y, r.width, r.height);
+  if (slot.dataset.scene === 'globe') { globe.render(renderer, r, dt, t); return; }
+  if (!pDragging && !slot.id.startsWith('cust')) pYaw += dt * 0.5;
+  pRat.root.rotation.y = pYaw; pedestal.rotation.y = pYaw;
+  animateRat(pRat, t, 0, false, { wave: true });
+  const s = state.look.size || 1;
+  pCam.aspect = r.width / r.height;
+  pCam.position.set(0, 0.9 * s, (4.6 * Math.max(1, s * 0.9)) / Math.min(1, pCam.aspect * 1.1)); pCam.lookAt(0, 0.7 * s, 0); pCam.updateProjectionMatrix();
+  renderer.render(pScene, pCam);
+}
 
 let last = performance.now(), tt = 0;
 function frame(now) {
@@ -224,25 +298,13 @@ function frame(now) {
   } else {
     renderer.clear();
     const slot = document.querySelector('.screen.active .preview-slot');
-    if (slot && pRat) {
-      const r = slot.getBoundingClientRect();
-      if (r.width > 0 && r.height > 0) {
-        if (!pDragging && !slot.id.startsWith('cust')) pYaw += dt * 0.6;
-        pRat.root.rotation.y = pYaw; pedestal.rotation.y = pYaw;
-        animateRat(pRat, tt, 0, false, { wave: true });
-        const s = state.look.size || 1;
-        pCam.aspect = r.width / r.height; pCam.position.set(0, 0.9 * s, 4.6 * Math.max(1, s * 0.9) / Math.min(1, pCam.aspect * 1.1)); pCam.lookAt(0, 0.7 * s, 0); pCam.updateProjectionMatrix();
-        const y = Hh - r.bottom;
-        renderer.setScissorTest(true);
-        renderer.setScissor(r.left, y, r.width, r.height); renderer.setViewport(r.left, y, r.width, r.height);
-        renderer.render(pScene, pCam);
-      }
-    }
+    if (slot && pRat) renderSlot(slot, dt, tt);
   }
   requestAnimationFrame(frame);
 }
-show('home');
 requestAnimationFrame(frame);
+// the loading screen shows first, then the home screen
+setTimeout(() => show('home'), 1800);
 
 // handy for testing in the browser console
 window.ratrun = { state, game, startLevel, show };

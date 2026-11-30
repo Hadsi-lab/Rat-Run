@@ -88,6 +88,14 @@ export function buy() {
   if (!ok()) return; const t = ctx.currentTime;
   tone(660, t, 0.1, { vol: 0.15 }); tone(880, t + 0.1, 0.1, { vol: 0.15 }); tone(1320, t + 0.2, 0.3, { vol: 0.15 });
 }
+export function chefAlert() {
+  if (!ok()) return; const t = ctx.currentTime;
+  tone(220, t, 0.18, { type: 'sawtooth', vol: 0.12, slideTo: 260 }); tone(160, t + 0.18, 0.35, { type: 'sawtooth', vol: 0.12, slideTo: 110 });
+}
+export function caught() {
+  if (!ok()) return; const t = ctx.currentTime;
+  [392, 370, 349, 330].forEach((f, i) => tone(f, t + i * 0.28, i === 3 ? 0.8 : 0.3, { type: 'sawtooth', vol: 0.1, slideTo: i === 3 ? 250 : null }));
+}
 export function click() { if (ok()) tone(880, ctx.currentTime, 0.05, { type: 'triangle', vol: 0.1 }); }
 export function nope() { if (ok()) tone(200, ctx.currentTime, 0.2, { type: 'sawtooth', vol: 0.08, slideTo: 120 }); }
 export function whoosh() {
