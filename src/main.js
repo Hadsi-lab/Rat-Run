@@ -90,7 +90,10 @@ $('#btn-resume').addEventListener('click', () => {
   audio.click();
   if (inGame()) { refreshGameItem(); show('hud'); } else startLevel(state.unlocked);
 });
-$('#btn-pause').addEventListener('click', () => { audio.click(); show('home'); });
+$('#btn-pause').addEventListener('click', () => {
+  audio.click();
+  overlay(`<div class="big-emoji">⏸️</div><h2>Paused</h2><button class="big-btn" data-act="resume">▶ Resume</button><button class="big-btn alt" data-act="home">🏠 Home</button>`);
+});
 
 const custom = initCustomise($('#cust-tabs'), $('#cust-body'), refreshRat);
 {
