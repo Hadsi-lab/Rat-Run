@@ -242,7 +242,15 @@ export function buildRat(look, gear = {}) {
   }
   if (has('tutu')) {
     const m = A('tutu', { side: THREE.DoubleSide, roughness: 0.95 });
-    for (let i = 0; i < 2; i++) { const t = new THREE.Mesh(new THREE.CylinderGeometry(0.23, 0.36 - i * 0.04, 0.09, 26, 1, true), m); t.rotation.x = -PI / 2; t.position.set(0, 0.3, -0.12 - i * 0.04); m0.add(t); }
+    // snug at the waist, puffing out a little towards the tail, with a ruffled edge
+    const tulle = A('tutu', { side: THREE.DoubleSide, roughness: 0.95, transparent: true, opacity: 0.88 });
+    for (let i = 0; i < 3; i++) {
+      const geo = new THREE.CylinderGeometry(0.235, 0.31 + i * 0.012, 0.16, 40, 1, true), pos = geo.attributes.position;
+      for (let v = 0; v < pos.count; v++) if (pos.getY(v) < 0) { const a = Math.atan2(pos.getZ(v), pos.getX(v)), k = 1 + Math.sin(a * 12 + i) * 0.06; pos.setX(v, pos.getX(v) * k); pos.setZ(v, pos.getZ(v) * k); }
+      geo.computeVertexNormals();
+      const t = new THREE.Mesh(geo, tulle); t.rotation.x = PI / 2; t.position.set(0, 0.3, -0.1 - i * 0.045); m0.add(t);
+    }
+    const band = new THREE.Mesh(new THREE.TorusGeometry(0.235, 0.022, 8, 30), A('tutu')); band.position.set(0, 0.3, -0.02); m0.add(band);
   }
   if (has('bowtie')) {
     const g = new THREE.Group(); g.position.set(0, 0.24, 0.44); g.scale.setScalar(0.6); m0.add(g); const m = A('bowtie');
