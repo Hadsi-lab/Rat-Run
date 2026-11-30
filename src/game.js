@@ -16,6 +16,7 @@ const COOLDOWN = { magnet: 14, sniffer: 8, bait: 12 };
 const KINDS = {
   chef: { walk: 3, run: 5.3, see: 17, seeDuck: 5, reach: 1.2, chaseFor: Infinity, harmful: true, r: 0.7, h: 2.6, catchDist: 1.15 },
   cat:  { walk: 2.4, run: 6.0, see: 12, seeDuck: 3.5, reach: 1.2, chaseFor: 6, harmful: true, r: 0.45, h: 1.2, catchDist: 1.0 },
+  cook: { walk: 2, run: 4.6, see: 9, seeDuck: 3, reach: 1.25, chaseFor: 6, harmful: true, r: 0.6, h: 2.6, catchDist: 1.1 },
   dog:  { walk: 3, run: 6.3, see: 14, seeDuck: 4, reach: 1.2, chaseFor: 8, harmful: false, r: 0.55, h: 1.4, catchDist: 1.1 },
 };
 
@@ -66,6 +67,14 @@ export class Game {
       for (let i = 0; i < 2; i++) add('cat', buildCat(), far(35));
       for (let i = 0; i < 2; i++) add('dog', buildDog(), far(30));
     }
+    // cooks in kitchens, pet cats in houses: they stay in their own room
+    for (const room of w.interiors) {
+      if (!room.enemy) continue;
+      const model = room.enemy === 'cook' ? buildChef('lyon') : buildCat();
+      if (room.enemy === 'cook') model.root.scale.setScalar(0.9);
+      this.enemies.push({ kind: room.enemy, P: KINDS[room.enemy], model, home: room.patrol[0], patrol: room.patrol, pi: 0, room, pos: new THREE.Vector3(), mode: 'patrol', stuck: 0, high: 0, side: 0, chaseT: 0, bored: 0 });
+      this.scene.add(model.root);
+    }
     // people walking the footpaths
     for (let i = 0; i < (w.walkLoops.length ? 12 : 0); i++) {
       const loop = w.walkLoops[Math.floor(Math.random() * w.walkLoops.length)];
@@ -88,7 +97,8 @@ export class Game {
     this.got = 0; this.cityCheese = 0; this.duck = false; this.riding = false;
     this.magnetT = 0; this.sniffT = 0; this.cool = 0; this.inv = 0; this.stun = 0; this.squashT = 0; this.push = new THREE.Vector2();
     this.removeBait(); this.setRiding(false);
-    for (const e of this.enemies) { e.pos.set(e.home.x, 0, e.home.z); e.node = e.home; e.prev = null; e.mode = 'patrol'; e.stuck = 0; e.high = 0; e.chaseT = 0; e.bored = 0; }
+    this.room = null;
+    for (const e of this.enemies) { e.pi = 0; e.pos.set(e.home.x, 0, e.home.z); e.node = e.patrol ? null : e.home; e.prev = null; e.mode = 'patrol'; e.stuck = 0; e.high = 0; e.chaseT = 0; e.bored = 0; }
     resetInput();
   }
 
@@ -303,6 +313,10 @@ export class Game {
       }
     }
 
+    // which building are we in?
+    const room = w.interiors.find((b) => p.x > b.bounds.minX && p.x < b.bounds.maxX && p.z > b.bounds.minZ && p.z < b.bounds.maxZ) || null;
+    if (room !== this.room) { this.room = room; if (room) this.hooks.toast(`${room.icon} You snuck into ${room.type === 'house' ? room.name : `the ${room.name}`}!`); }
+
     // the chef, cats and dogs
     let chasing = false;
     if (!this.done) for (const e of this.enemies) if (this.updateEnemy(e, dt) && e.P.harmful) chasing = true;
@@ -338,7 +352,8 @@ export class Game {
   updateEnemy(e, dt) {
     const P = e.P, w = this.world, p = this.pos, cp = e.pos;
     const dist = Math.hypot(p.x - cp.x, p.z - cp.z);
-    const sees = dist < (this.duck ? P.seeDuck : P.see) && e.bored <= 0 && this.inv <= 0;
+    const sameSpace = (e.room || null) === this.room; // walls block their view
+    const sees = sameSpace && dist < (this.duck ? P.seeDuck : P.see) && e.bored <= 0 && this.inv <= 0;
     const reachable = p.y < P.reach;
     let target = null, speed = P.walk;
     e.bored = Math.max(0, e.bored - dt);
@@ -346,12 +361,17 @@ export class Game {
     if (e.mode === 'bait' && this.bait) { target = this.bait.mesh.position; speed = P.run; }
     else if (e.mode === 'chase') {
       e.high = reachable ? 0 : e.high + dt; e.chaseT += dt;
-      if (dist > 26 || (this.duck && dist > 6) || e.high > 3 || e.chaseT > P.chaseFor) { e.mode = 'patrol'; e.node = this.nearestNode(cp); e.prev = null; if (e.chaseT > P.chaseFor) e.bored = 6; }
+      if (!sameSpace || dist > 26 || (this.duck && dist > 6) || e.high > 3 || e.chaseT > P.chaseFor) { e.mode = 'patrol'; e.node = e.patrol ? null : this.nearestNode(cp); e.prev = null; if (e.chaseT > P.chaseFor) e.bored = 6; }
       else { target = p; speed = P.run; }
     } else if (sees && reachable) {
       e.mode = 'chase'; e.high = 0; e.chaseT = 0;
       ({ chef: audio.chefAlert, cat: audio.meow, dog: audio.bark })[e.kind]?.();
       target = p; speed = P.run;
+    }
+    if (!target && e.patrol) {
+      let t = e.patrol[e.pi];
+      if (Math.hypot(t.x - cp.x, t.z - cp.z) < 0.8) { e.pi = (e.pi + 1) % e.patrol.length; t = e.patrol[e.pi]; }
+      target = t;
     }
     if (!target) {
       if (!e.node) e.node = this.nearestNode(cp);
@@ -366,27 +386,28 @@ export class Game {
     if (e.side > 0) { e.side -= dt; const t = dx; dx = -dz * e.sideDir; dz = t * e.sideDir; }
     const step = speed * dt, ox = cp.x, oz = cp.z;
     if (d > 0.6) {
-      if (!this.blocked(cp.x + dx * step, cp.z, cp.y, P.r, P.h)) cp.x += dx * step;
-      if (!this.blocked(cp.x, cp.z + dz * step, cp.y, P.r, P.h)) cp.z += dz * step;
+      const trapped = this.blocked(cp.x, cp.z, cp.y, P.r, P.h); // already overlapping something: let them walk out
+      if (trapped || !this.blocked(cp.x + dx * step, cp.z, cp.y, P.r, P.h)) cp.x += dx * step;
+      if (trapped || !this.blocked(cp.x, cp.z + dz * step, cp.y, P.r, P.h)) cp.z += dz * step;
     }
     const moved = Math.hypot(cp.x - ox, cp.z - oz);
     cp.y = this.groundAt(cp.x, cp.z, cp.y, P.r);
     if (d > 0.6 && moved < step * 0.3) {
       e.stuck += dt;
-      if (e.stuck > 0.4) { e.stuck = 0; e.side = 0.7; e.sideDir = Math.random() < 0.5 ? 1 : -1; if (e.mode === 'patrol') { e.prev = e.node; e.node = this.nearestNode(cp); } }
+      if (e.stuck > 0.4) { e.stuck = 0; e.side = 0.7; e.sideDir = Math.random() < 0.5 ? 1 : -1; if (e.patrol && e.mode === 'patrol') e.pi = (e.pi + 1) % e.patrol.length; else if (e.mode === 'patrol') { e.prev = e.node; e.node = this.nearestNode(cp); } }
     } else e.stuck = 0;
 
     const m = e.model, near = Math.abs(cp.x - p.x) < 70 && Math.abs(cp.z - p.z) < 70;
     m.root.visible = near;
     m.root.position.copy(cp);
     if (moved > 0.001) { const yaw = Math.atan2(cp.x - ox, cp.z - oz); let dd = yaw - m.root.rotation.y; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); m.root.rotation.y += dd * Math.min(1, dt * 10); }
-    if (near) (e.kind === 'chef' ? animateChef : animateAnimal)(m, this.t, Math.min(1, moved / (step || 1)), e.mode === 'chase');
+    if (near) (e.kind === 'chef' || e.kind === 'cook' ? animateChef : animateAnimal)(m, this.t, Math.min(1, moved / (step || 1)), e.mode === 'chase');
 
     if (e.mode === 'chase' && dist < P.catchDist && reachable && this.inv <= 0) {
       if (P.harmful) { this.paused = true; audio.caught(); this.hooks.onCaught(e.kind); }
       else { // a dog bowls you over, then gets bored
         const k = 1 / (dist || 1); this.push.set((p.x - cp.x) * k * 8, (p.z - cp.z) * k * 8); this.vy = 4; this.onGround = false;
-        this.inv = 1.5; this.stun = 0.7; e.mode = 'patrol'; e.bored = 6; e.node = this.nearestNode(cp);
+        this.inv = 1.5; this.stun = 0.7; e.mode = 'patrol'; e.bored = 6; e.node = e.patrol ? null : this.nearestNode(cp);
         audio.bark(); this.hooks.toast('🐶 Woof! A dog knocked you over!');
       }
     }

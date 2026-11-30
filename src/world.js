@@ -1,6 +1,7 @@
 // Builds the cities and the cheese moon: buildings, streets, props, cheese and the hidden key.
 import * as THREE from 'three';
 import { mergeGeometries } from '../lib/BufferGeometryUtils.js';
+import { enterableBuilding } from './interior.js';
 
 export function mulberry32(a) { return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
 
@@ -9,10 +10,10 @@ const N = 5, B = 22, S = 10;             // blocks per side, block size, street 
 const T = N * B + (N + 1) * S, HALF = T / 2;
 const blockC = (i) => -HALF + S + B / 2 + i * (B + S);
 const streetC = (k) => -HALF + S / 2 + k * (B + S);
-const CURB = 0.15;
+export const CURB = 0.15;
 
 const box1 = new THREE.BoxGeometry(1, 1, 1);
-const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...o });
+export const std = (color, o = {}) => new THREE.MeshStandardMaterial({ color, roughness: 0.85, ...o });
 
 // ---------- textures ----------
 let winCanvas = null;
@@ -30,8 +31,8 @@ function windowTexture(rx, ry) {
   t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 4;
   return t;
 }
-const mixc = (a, b, k) => `#${new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString()}`;
-function canvasTex(w, h, draw, repeat = [1, 1]) {
+export const mixc = (a, b, k) => `#${new THREE.Color(a).lerp(new THREE.Color(b), k).getHexString()}`;
+export function canvasTex(w, h, draw, repeat = [1, 1]) {
   const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(...repeat); t.anisotropy = 8; return t;
 }
@@ -57,7 +58,7 @@ const woodTex = (base) => canvasTex(128, 128, (g, w, h) => { g.fillStyle = base;
 // building fronts: wall material, windows by floor, shopfronts on the ground floor
 const facadeCache = new Map();
 const AWNINGS = ['#b23a48', '#2a6f97', '#386641', '#e09f3e', '#540b0e', '#335c67'];
-function facadeTexture(color, wu, hu, style, shop) {
+export function facadeTexture(color, wu, hu, style, shop) {
   const key = [color, Math.round(wu), Math.round(hu), style, shop].join('|');
   if (facadeCache.has(key)) return facadeCache.get(key);
   const PX = 14, W = Math.min(384, Math.max(64, Math.round(wu * PX))), H = Math.min(384, Math.max(64, Math.round(hu * PX)));
@@ -141,7 +142,7 @@ class World {
   constructor() {
     this.group = new THREE.Group();
     this.static = new THREE.Group(); this.group.add(this.static);
-    this.colliders = []; this.blockers = []; this.cheeses = []; this.key = null; this.anim = [];
+    this.colliders = []; this.blockers = []; this.cheeses = []; this.key = null; this.anim = []; this.interiors = [];
     this.gravity = 1; this.spawn = new THREE.Vector3(); this.spawnYaw = 0;
   }
   col(minX, maxX, minZ, maxZ, bottom, top) { this.colliders.push({ minX, maxX, minZ, maxZ, bottom, top }); }
@@ -216,7 +217,7 @@ class World {
 }
 
 // ---------- city pieces ----------
-function building(w, M, x, z, bw, bd, h, color, y0 = CURB) {
+export function building(w, M, x, z, bw, bd, h, color, y0 = CURB) {
   const style = curStyles[Math.floor(Math.random() * curStyles.length)], shop = y0 === CURB && h > 5 && Math.random() < 0.7;
   const sideW = new THREE.MeshStandardMaterial({ roughness: 0.85, map: facadeTexture(color, bw, h, style, shop) });
   const sideD = new THREE.MeshStandardMaterial({ roughness: 0.85, map: facadeTexture(color, bd, h, style, shop) });
@@ -277,7 +278,7 @@ function car(w, M, x, z, alongX, color) {
   w.col(x - cw / 2, x + cw / 2, z - cd / 2, z + cd / 2, 1.15, 1.65);
 }
 
-function buildingBlock(w, L, M, cx, cz, br) {
+function buildingBlock(w, L, M, cx, cz, br, itype = null) {
   w.box(cx, 0, cz, B, CURB, B, M.walk, { cast: false });
   const H = () => L.hmin + br() * (L.hmax - L.hmin);
   const col = () => L.buildings[Math.floor(br() * L.buildings.length)];
@@ -285,6 +286,11 @@ function buildingBlock(w, L, M, cx, cz, br) {
   const lots = lay < 0.3 ? [[cx, cz, 18, 18]] : lay < 0.6 ? [[cx, cz - 5, 18, 8], [cx, cz + 5, 18, 8]]
     : [[cx - 5, cz - 5, 8, 8], [cx + 5, cz - 5, 8, 8], [cx - 5, cz + 5, 8, 8], [cx + 5, cz + 5, 8, 8]];
   for (const [x, z, bw, bd] of lots) {
+    if (itype) { // the first lot becomes a building you can go inside, door facing the street
+      const dx = x - cx, dz = z - cz, k = Math.abs(dz) >= Math.abs(dx) ? (dz > 0 ? 2 : 0) : (dx > 0 ? 1 : 3);
+      enterableBuilding(w, L, M, x, z, bw, bd, Math.max(H(), 7), col(), itype, k, curStyles[Math.floor(Math.random() * curStyles.length)]);
+      itype = null; continue;
+    }
     if (lots.length === 4 && br() < 0.15) { bench(w, M, x, z); w.cheese(x - 2, z + 2); w.cheese(x + 2, z - 2); continue; }
     const top = building(w, M, x, z, bw, bd, H(), col());
     if (br() < 0.5) w.box(x + (br() - 0.5) * (bw - 3), top, z + (br() - 0.5) * (bd - 3), 1.6, 1, 1.4, M.metal);
@@ -535,13 +541,20 @@ export function buildCity(L, idx, hasKey = true) {
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (!(i >= 1 && i <= 2 && j >= 1 && j <= 2)) cands.push([i, j]);
   const [ki, kj] = cands[Math.floor(Math.random() * cands.length)];
 
+  const parks = [];
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) parks.push(R() < 0.2);
+  // pick ~5 normal building blocks to have a place you can go inside
+  const inside = {}, kinds = ['kitchen', 'shop', 'house', Math.random() < 0.5 ? 'cafe' : 'bakery', ['kitchen', 'shop', 'house', 'cafe', 'bakery'][Math.floor(Math.random() * 5)]];
+  const spots = [];
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (!parks[i * N + j] && !(i === 2 && j === 2) && !(hasKey && i === ki && j === kj)) spots.push(i * N + j);
+  spots.sort(() => Math.random() - 0.5).slice(0, kinds.length).forEach((b, n) => { inside[b] = kinds[n]; });
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
     const cx = blockC(i), cz = blockC(j), br = mulberry32(idx * 1000 + i * 31 + j * 7 + 1);
-    const isPark = R() < 0.2;
+    const isPark = parks[i * N + j];
     if (i === 2 && j === 2) landmark(w, L, M, cx, cz);
     else if (hasKey && i === ki && j === kj) ({ roof: keyRoof, maze: keyMaze, hole: keyHole })[L.strategy](w, L, M, cx, cz, br);
     else if (isPark) parkBlock(w, M, cx, cz, br);
-    else buildingBlock(w, L, M, cx, cz, br);
+    else buildingBlock(w, L, M, cx, cz, br, inside[i * N + j]);
     lamp(w, M, cx - 10.6, cz - 10.6); lamp(w, M, cx + 10.6, cz + 10.6);
   }
 

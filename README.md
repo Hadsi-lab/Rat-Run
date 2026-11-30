@@ -42,6 +42,8 @@ Then go to http://localhost:8000. To play on a phone, open that address from the
 - **Settings:** your name and profile picture (your own rat, other rats, cheese or the moon), music track, volume, brightness.
 - **Background:** change the home screen background: one colour, two colours blending, or a glow, plus patterns.
 
+- **Go inside buildings:** each city has about 5 places you can enter through the front door or a rat hole in a side wall: restaurant kitchens (watch out for the cook!), shops, houses (sometimes with a pet cat) and cafés or bakeries. Run under tables, climb couches and shelves, and grab the cheese.
+
 Progress saves automatically in the browser.
 
 ## Code
@@ -53,6 +55,7 @@ Progress saves automatically in the browser.
 | `src/world.js` | Builds the cities, key hiding spots and the moon |
 | `src/chef.js` | The evil chef, his outfits and animation |
 | `src/animals.js` | Cats, dogs and people |
+| `src/interior.js` | Buildings you can go inside |
 | `src/profile.js` | Profile picture, name and background editor |
 | `src/globe.js` | The spinning Earth map |
 | `src/rat.js` | The rat model, outfits, hair and gear |

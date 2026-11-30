@@ -243,7 +243,7 @@ export function buildRat(look, gear = {}) {
 
   rig.scale.setScalar(look.size || 1);
   if (board) { board.scale.setScalar(look.size || 1); rig.position.y = 0.12 * (look.size || 1); }
-  root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = true; } });
+  root.traverse((o) => { if (o.isMesh) { o.castShadow = true; o.receiveShadow = false; } });
   return { root, rig, pivot, head, nose, ears, legs, legFL, legFR, legHL, legHR, tail, wings, flames, board, baseY: rig.position.y };
 }
 

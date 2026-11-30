@@ -219,7 +219,8 @@ function hideOverlay() { $('#overlay').classList.add('hidden'); game.paused = fa
 
 function chefCaught(kind) {
   const lost = Math.min(state.cheese, game.cityCheese);
-  overlay(`<div class="big-emoji">${kind === 'cat' ? '🐱' : '👨‍🍳'}</div><h2>${kind === 'cat' ? 'A cat got you!' : 'The chef got you!'}</h2>
+  const who = { cat: ['🐱', 'A cat got you!'], cook: ['🧑‍🍳', 'The cook got you!'] }[kind] || ['👨‍🍳', 'The chef got you!'];
+  overlay(`<div class="big-emoji">${who[0]}</div><h2>${who[1]}</h2>
     <p>You lose everything from ${game.level.city}${lost ? `, including <b>${lost} 🧀</b>` : ''}. Your gear is safe.</p>
     <button class="big-btn" data-act="retry">Try again</button>`);
 }
