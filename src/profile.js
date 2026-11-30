@@ -17,7 +17,7 @@ const CHEESE_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120
 const MOON_SVG = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 120 120"><rect width="120" height="120" fill="#0b1030"/><circle cx="20" cy="20" r="1.5" fill="#fff"/><circle cx="100" cy="30" r="1.5" fill="#fff"/><circle cx="90" cy="100" r="1.5" fill="#fff"/><circle cx="60" cy="60" r="38" fill="#ffd447" stroke="#2b1d14" stroke-width="3"/><g fill="#e2a91a"><circle cx="48" cy="50" r="8"/><circle cx="72" cy="70" r="10"/><circle cx="70" cy="42" r="5"/><circle cx="46" cy="76" r="5"/></g></svg>`;
 const svgURL = (s) => `data:image/svg+xml;charset=utf-8,${encodeURIComponent(s)}`;
 
-let ar = null, aScene, aCam;
+let ar = null, arT = null, aScene, aCam;
 function ratPicture(look) {
   if (!ar) {
     ar = new THREE.WebGLRenderer({ antialias: true, alpha: true, preserveDrawingBuffer: true });
@@ -34,6 +34,7 @@ function ratPicture(look) {
   ar.setClearColor('#bfe3ff', 1); ar.render(aScene, aCam);
   const url = ar.domElement.toDataURL('image/png');
   aScene.remove(r.root); r.root.traverse((o) => { o.geometry?.dispose(); });
+  clearTimeout(arT); arT = setTimeout(() => { ar.dispose(); ar.forceContextLoss(); ar = null; }, 1500); // free the extra 3D view
   return url;
 }
 

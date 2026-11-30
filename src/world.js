@@ -57,6 +57,11 @@ const woodTex = (base) => canvasTex(128, 128, (g, w, h) => { g.fillStyle = base;
 
 // building fronts: wall material, windows by floor, shopfronts on the ground floor
 const facadeCache = new Map();
+// Throw away the last city's building textures (phones, especially iPhones, run out of canvas memory otherwise)
+export function clearCityCaches() {
+  for (const t of facadeCache.values()) { t.dispose(); if (t.image) { t.image.width = 0; t.image.height = 0; } }
+  facadeCache.clear();
+}
 const AWNINGS = ['#b23a48', '#2a6f97', '#386641', '#e09f3e', '#540b0e', '#335c67'];
 export function facadeTexture(color, wu, hu, style, shop) {
   const key = [color, Math.round(wu), Math.round(hu), style, shop].join('|');
@@ -134,6 +139,7 @@ function sharedAssets() {
     cheeseMat: new THREE.MeshStandardMaterial({ map: cheeseCanvas('#ffd447', '#e8b21c'), roughness: 0.6, emissive: '#5a4300', emissiveIntensity: 0.25 }),
     goldMat: new THREE.MeshStandardMaterial({ map: cheeseCanvas('#ffcc00', '#e69500'), metalness: 0.6, roughness: 0.25, emissive: '#ffae00', emissiveIntensity: 0.55 }),
   };
+  for (const m of [shared.cheeseMat, shared.goldMat]) { m.userData.keep = true; m.map.userData.keep = true; }
   return shared;
 }
 
@@ -489,6 +495,7 @@ function landmark(w, L, M, cx, cz) {
 
 // ---------- full city ----------
 export function buildCity(L, idx, hasKey = true, borders = []) {
+  clearCityCaches();
   const w = new World(); w.sky = L.sky; w.fog = L.fog; w.half = HALF - 0.8;
   const R = mulberry32(9001 + idx * 131);
   const M = {

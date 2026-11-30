@@ -14,7 +14,8 @@ import { avatarURL, renderProfile, applyBackground, renderBackgroundEditor } fro
 const $ = (s) => document.querySelector(s);
 const canvas = $('#gl');
 const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true });
-renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+const PHONE = matchMedia('(pointer: coarse)').matches;
+renderer.setPixelRatio(Math.min(devicePixelRatio, PHONE ? 1.5 : 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
 renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -143,7 +144,8 @@ function startLevel(i) {
   show('loading');
   const t0 = performance.now();
   requestAnimationFrame(() => requestAnimationFrame(() => {
-    game.start(i); resize();
+    try { game.start(i); } catch (e) { console.error(e); toast('Oops, that city didn\'t load. Try again!'); show('home'); return; }
+    resize();
     setTimeout(() => {
       show('hud');
       const L = LEVELS[i];
@@ -314,6 +316,11 @@ function renderSlot(slot, dt, t) {
 
 let last = performance.now(), tt = 0;
 function frame(now) {
+  requestAnimationFrame(frame);                // keep going even if one frame goes wrong
+  if (glLost) return;
+  try { drawFrame(now); } catch (e) { console.error(e); }
+}
+function drawFrame(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; tt += dt;
   if (innerWidth !== W || innerHeight !== Hh) resize();
   renderer.setScissorTest(false);
@@ -329,8 +336,21 @@ function frame(now) {
     const slot = document.querySelector('.screen.active .preview-slot');
     if (slot && pRat) renderSlot(slot, dt, tt);
   }
-  requestAnimationFrame(frame);
 }
+
+// If the phone runs low on memory it can wipe the 3D view. Catch that and rebuild instead of staying blank.
+let glLost = false, lostTimer = null;
+canvas.addEventListener('webglcontextlost', (e) => {
+  e.preventDefault(); glLost = true;
+  if (game.running) game.paused = true;
+  clearTimeout(lostTimer);
+  lostTimer = setTimeout(() => overlay(`<div class="big-emoji">🐀</div><h2>The screen needs a refresh</h2><p>Your phone ran low on memory. Your cheese and cities are saved.</p><button class="big-btn" id="btn-reload">Reload the game</button>`) || $('#btn-reload')?.addEventListener('click', () => location.reload()), 2500);
+});
+canvas.addEventListener('webglcontextrestored', () => {
+  clearTimeout(lostTimer); glLost = false;
+  refreshRat();
+  if (game.running && !game.done) { const i = game.idx; game.start(i); resize(); hideOverlay(); toast('Back in action!'); }
+});
 requestAnimationFrame(frame);
 // the loading screen shows first, then the home screen
 setTimeout(() => show('home'), 1800);

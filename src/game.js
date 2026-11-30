@@ -20,11 +20,16 @@ const KINDS = {
   dog:  { walk: 3, run: 6.3, see: 14, seeDuck: 4, reach: 1.2, chaseFor: 8, harmful: false, r: 0.55, h: 1.4, catchDist: 1.1 },
 };
 
+export const PHONE = matchMedia('(pointer: coarse)').matches;
 function disposeTree(obj) {
   obj.traverse((o) => {
     if (o.geometry) o.geometry.dispose();
     const mats = Array.isArray(o.material) ? o.material : o.material ? [o.material] : [];
-    for (const m of mats) { if (m.map) m.map.dispose(); m.dispose(); }
+    for (const m of mats) {
+      if (m.userData.keep) continue;
+      for (const k of ['map', 'emissiveMap']) { const t = m[k]; if (t && !t.userData.keep) { t.dispose(); if (t.image && t.image.getContext) { t.image.width = 0; t.image.height = 0; } } }
+      m.dispose();
+    }
   });
 }
 
@@ -37,7 +42,7 @@ export class Game {
     this.hemi = new THREE.HemisphereLight('#dfeeff', '#5a5040', 0.9);
     this.sun = new THREE.DirectionalLight('#fff1dc', 2.6);
     this.sun.castShadow = true;
-    this.sun.shadow.mapSize.set(2048, 2048);
+    this.sun.shadow.mapSize.set(PHONE ? 1024 : 2048, PHONE ? 1024 : 2048);
     Object.assign(this.sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 1, far: 160 });
     this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.02;
     this.scene.add(this.hemi, this.sun, this.sun.target);
@@ -274,6 +279,8 @@ export class Game {
     for (const c of w.cheeses) {
       if (!c.alive) continue;
       const m = c.mesh;
+      const far = Math.abs(m.position.x - p.x) > 70 || Math.abs(m.position.z - p.z) > 70;
+      m.visible = !far; if (far && !magnet) continue;
       m.rotation.y += dt * 2;
       m.position.y = c.baseY + Math.sin(this.t * 3 + c.phase) * 0.1;
       const dx = p.x - m.position.x, dz = p.z - m.position.z, dy = p.y + 0.3 - m.position.y;

@@ -42,6 +42,7 @@ function mats() {
     lit: true,
     products: ['#e63946', '#457b9d', '#f4a261', '#2a9d8f', '#ffb703', '#8338ec', '#ffffff', '#06d6a0'].map((c) => std(c, { roughness: 0.6 })),
   });
+  for (const v of Object.values(tex)) for (const m of Array.isArray(v) ? v : [v]) if (m && m.isMaterial) { m.userData.keep = true; if (m.map) m.map.userData.keep = true; }
   // rooms are lit from inside: give room surfaces a soft glow of their own colour
   for (const k of ['kitchenFloor', 'kitchenWall', 'shopFloor', 'shopWall', 'houseFloor', 'houseWall', 'cafeFloor', 'cafeWall', 'ceiling', 'wood', 'fabric', 'rug', 'white']) {
     const m = tex[k]; m.emissive = new THREE.Color(m.map ? '#ffffff' : m.color); if (m.map) m.emissiveMap = m.map; m.emissiveIntensity = m.map ? 0.28 : 0.22;
