@@ -25,6 +25,14 @@ export const HAIRSTYLES = [
   { id: 'spiky',    name: 'Spiky',    icon: '⚡' },
   { id: 'ponytail', name: 'Ponytail', icon: '🎐' },
   { id: 'bob',      name: 'Bob',      icon: '💇' },
+  { id: 'long',     name: 'Long',      icon: '💁' },
+  { id: 'wavy',     name: 'Wavy long', icon: '🌊' },
+  { id: 'plait',    name: 'Plait',     icon: '🥖' },
+  { id: 'braids',   name: 'Two braids', icon: '🎀' },
+  { id: 'pigtails', name: 'Pigtails',  icon: '👧' },
+  { id: 'bun',      name: 'Bun',       icon: '🍙' },
+  { id: 'spacebuns', name: 'Space buns', icon: '🪐' },
+  { id: 'afro',     name: 'Afro',      icon: '☁️' },
 ];
 
 export const DESIGNS = [

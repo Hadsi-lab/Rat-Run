@@ -51,6 +51,72 @@ function taperedTube(curve, r0, r1, segs = 48) {
   geo.computeVertexNormals(); return geo;
 }
 
+// ---- longer hairstyles (built on the head mount: head centre at 0, back of head is -z) ----
+const V = (x, y, z) => new THREE.Vector3(x, y, z);
+const cap = (m, frac = 0.45) => new THREE.Mesh(new THREE.SphereGeometry(0.245, 22, 14, 0, PI * 2, 0, PI * frac), m);
+function strand(points, r, m, wave = 0) {
+  const pts = points.map((p) => p.clone());
+  const curve = new THREE.CatmullRomCurve3(pts);
+  if (wave) { const wv = []; for (let i = 0; i <= 24; i++) { const t = i / 24, p = curve.getPointAt(t); p.x += Math.sin(t * PI * 4) * wave * t; p.z += Math.cos(t * PI * 4) * wave * 0.5 * t; wv.push(p); } return new THREE.Mesh(taperedTube(new THREE.CatmullRomCurve3(wv), r, r * 0.45, 40), m); }
+  return new THREE.Mesh(taperedTube(curve, r, r * 0.45, 30), m);
+}
+// a plaited braid: overlapping beads that zig-zag along a curve, with a hair tie at the end
+function braid(g, points, r, m, tie) {
+  const curve = new THREE.CatmullRomCurve3(points), n = 11;
+  for (let i = 0; i < n; i++) {
+    const t = i / (n - 1), p = curve.getPointAt(t), tan = curve.getTangentAt(t);
+    const side = new THREE.Vector3().crossVectors(tan, V(0, 0, 1)).normalize().multiplyScalar(r * 0.35 * (i % 2 ? 1 : -1));
+    const b = new THREE.Mesh(new THREE.SphereGeometry(r * (1 - t * 0.35), 12, 10), m); b.position.copy(p).add(side); b.scale.set(1, 1.25, 1); g.add(b);
+  }
+  const end = curve.getPointAt(1);
+  const band = new THREE.Mesh(new THREE.TorusGeometry(r * 0.7, r * 0.25, 8, 14), tie); band.position.copy(end); band.rotation.x = PI / 2; g.add(band);
+  const tuft = new THREE.Mesh(new THREE.ConeGeometry(r * 0.8, r * 2.2, 10), m); tuft.position.copy(end).add(V(0, -r * 1.2, 0)); tuft.rotation.x = PI; g.add(tuft);
+}
+const TIE = () => new THREE.MeshStandardMaterial({ color: '#ff6fa8', roughness: 0.5 });
+const HAIR_EXTRA = {
+  long(g, m) {
+    g.add(cap(m, 0.5));
+    for (let i = 0; i < 13; i++) { const a = PI * 0.25 + (i / 12) * PI * 1.5, x = Math.sin(a) * 0.23, z = Math.cos(a) * 0.23 - 0.02;
+      g.add(strand([V(x, 0.12, z), V(x * 1.15, -0.04, z - 0.12), V(x * 1.25, -0.22, z - 0.32), V(x * 1.25, -0.38, z - 0.55)], 0.05, m)); }
+  },
+  wavy(g, m) {
+    g.add(cap(m, 0.5));
+    for (let i = 0; i < 13; i++) { const a = PI * 0.25 + (i / 12) * PI * 1.5, x = Math.sin(a) * 0.23, z = Math.cos(a) * 0.23 - 0.02;
+      g.add(strand([V(x, 0.12, z), V(x * 1.2, -0.04, z - 0.12), V(x * 1.3, -0.24, z - 0.34), V(x * 1.3, -0.4, z - 0.58)], 0.055, m, 0.06)); }
+  },
+  plait(g, m) {
+    g.add(cap(m, 0.5));
+    braid(g, [V(0, 0.16, -0.2), V(0, 0.25, -0.48), V(0, 0.3, -0.8), V(0, 0.27, -1.15)], 0.075, m, TIE());
+  },
+  braids(g, m) {
+    g.add(cap(m, 0.5));
+    for (const s of [-1, 1]) braid(g, [V(0.19 * s, 0.02, -0.08), V(0.27 * s, -0.15, -0.1), V(0.3 * s, -0.35, -0.08), V(0.3 * s, -0.52, -0.05)], 0.06, m, TIE());
+  },
+  pigtails(g, m) {
+    g.add(cap(m, 0.5)); const tie = TIE();
+    for (const s of [-1, 1]) {
+      const band = new THREE.Mesh(new THREE.SphereGeometry(0.05, 10, 8), tie); band.position.set(0.22 * s, 0.13, -0.06); g.add(band);
+      for (let k = 0; k < 6; k++) g.add(strand([V(0.22 * s, 0.13, -0.06), V((0.36 + k * 0.01) * s, 0.14 + k * 0.012, -0.06 - k * 0.025), V((0.5 + k * 0.015) * s, 0.0, -0.08 - k * 0.02), V((0.55 + k * 0.01) * s, -0.25, -0.1 - k * 0.015), V((0.53 + k * 0.01) * s, -0.42, -0.1)], 0.05, m, 0.02));
+    }
+  },
+  bun(g, m) {
+    g.add(cap(m, 0.5));
+    const b = new THREE.Mesh(new THREE.SphereGeometry(0.13, 16, 12), m); b.position.set(0, 0.24, -0.12); g.add(b);
+    const tie = new THREE.Mesh(new THREE.TorusGeometry(0.1, 0.022, 8, 16), TIE()); tie.position.set(0, 0.17, -0.1); tie.rotation.x = PI / 2 - 0.4; g.add(tie);
+  },
+  spacebuns(g, m) {
+    g.add(cap(m, 0.5));
+    for (const s of [-1, 1]) { const b = new THREE.Mesh(new THREE.SphereGeometry(0.1, 14, 10), m); b.position.set(0.15 * s, 0.24, -0.02); g.add(b); }
+  },
+  afro(g, m) {
+    for (let i = 0; i < 40; i++) {
+      const th = Math.acos(1 - Math.random() * 1.2), ph = Math.random() * PI * 2;
+      const d = V(Math.sin(th) * Math.cos(ph), Math.cos(th), Math.sin(th) * Math.sin(ph) - 0.2).normalize();
+      const p = new THREE.Mesh(new THREE.SphereGeometry(0.1, 10, 8), m); p.position.copy(d).multiplyScalar(0.27); g.add(p);
+    }
+  },
+};
+
 export function buildRat(look, gear = {}) {
   const accColor = (id) => look.accColors?.[id] || accById[id]?.color || '#fff';
   const has = (id) => Object.values(look.acc || {}).includes(id);
@@ -130,7 +196,7 @@ export function buildRat(look, gear = {}) {
     } break;
     case 'bob':
       hm.add(new THREE.Mesh(new THREE.SphereGeometry(0.25, 22, 14, PI / 2 + PI / 3.2, PI * 2 - (2 * PI) / 3.2, 0, PI * 0.6), mat(look.hairColor, { side: THREE.DoubleSide })));
-      break;
+      break;    default: if (HAIR_EXTRA[look.hair]) HAIR_EXTRA[look.hair](hm, hairM, look);
   }
 
   const A = (id, o = {}) => mat(accColor(id), o);
