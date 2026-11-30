@@ -357,3 +357,8 @@ setTimeout(() => show('home'), 1800);
 
 // handy for testing in the browser console
 window.ratrun = { state, game, startLevel, show };
+
+// install as an app (works on the real website; quietly skipped anywhere it isn't allowed)
+if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {
+  addEventListener('load', () => { navigator.serviceWorker.register('sw.js').catch(() => {}); });
+}

@@ -21,6 +21,15 @@ python3 -m http.server 8000
 
 Then go to http://localhost:8000. To play on a phone, open that address from the phone on the same Wi-Fi, using the computer's IP address instead of `localhost`.
 
+## Install it on a phone
+
+The game is published with GitHub Pages at **https://hadsi-lab.github.io/Rat-Run/** (Settings → Pages → Deploy from a branch → this branch, folder **/ (root)**).
+
+- **Android (Chrome or Samsung Internet):** open the link, then menu (⋮ or ☰) → **Install app** / **Add to Home screen**.
+- **iPhone (Safari):** open the link, then Share → **Add to Home Screen**.
+
+It then opens full screen from its own icon and works offline once it has loaded. When the game is updated, change `VERSION` in `sw.js` so phones fetch the new files.
+
 ## Controls
 
 | | Phone / tablet | Keyboard |

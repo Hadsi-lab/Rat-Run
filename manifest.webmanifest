@@ -1,0 +1,16 @@
+{
+  "name": "Rat Run",
+  "short_name": "Rat Run",
+  "description": "Run around the world as a rat, collect cheese, dodge the chef and find the keys to the cheese moon.",
+  "start_url": "./",
+  "scope": "./",
+  "display": "fullscreen",
+  "orientation": "any",
+  "background_color": "#ffd447",
+  "theme_color": "#ffd447",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ]
+}

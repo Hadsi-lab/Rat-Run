@@ -1,0 +1,27 @@
+// Lets Rat Run install like an app and keep working offline.
+// Bump VERSION whenever the game changes so phones pick up the new files.
+const VERSION = 'ratrun-v1';
+const FILES = [
+  './', 'index.html', 'style.css', 'manifest.webmanifest',
+  'lib/three.module.js', 'lib/BufferGeometryUtils.js',
+  'src/main.js', 'src/state.js', 'src/items.js', 'src/audio.js', 'src/rat.js', 'src/world.js', 'src/game.js', 'src/input.js',
+  'src/customise.js', 'src/cutscene.js', 'src/chef.js', 'src/globe.js', 'src/animals.js', 'src/profile.js', 'src/interior.js',
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
+];
+
+self.addEventListener('install', (e) => {
+  e.waitUntil(caches.open(VERSION).then((c) => c.addAll(FILES)).then(() => self.skipWaiting()));
+});
+self.addEventListener('activate', (e) => {
+  e.waitUntil(caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+});
+// Use the internet copy when online (so updates show up), fall back to the saved copy when offline.
+self.addEventListener('fetch', (e) => {
+  if (e.request.method !== 'GET') return;
+  e.respondWith(
+    fetch(e.request).then((res) => {
+      if (res.ok && new URL(e.request.url).origin === location.origin) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(e.request, copy)); }
+      return res;
+    }).catch(() => caches.match(e.request, { ignoreSearch: true }).then((r) => r || caches.match('index.html')))
+  );
+});
