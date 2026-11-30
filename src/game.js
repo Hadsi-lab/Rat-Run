@@ -45,11 +45,16 @@ export class Game {
     this.enemies = []; this.people = [];
   }
 
-  start(idx) {
+  // arrive = { side: 'east'|'west', z } when walking in through a border
+  start(idx, arrive = null) {
     this.stop();
     const L = LEVELS[idx]; this.idx = idx; this.level = L;
     this.hasKey = !L.moon && idx === state.unlocked;
-    const w = L.moon ? buildMoon() : buildCity(L, idx, this.hasKey);
+    // cities in the same country are joined by a border: east side to the next city, west side back to the previous one
+    const borders = [];
+    if (LEVELS[idx + 1] && !LEVELS[idx + 1].moon && LEVELS[idx + 1].country === L.country) borders.push({ side: 'east', to: idx + 1, name: LEVELS[idx + 1].city, open: state.unlocked >= idx + 1 });
+    if (LEVELS[idx - 1] && LEVELS[idx - 1].country === L.country) borders.push({ side: 'west', to: idx - 1, name: LEVELS[idx - 1].city, open: true });
+    const w = L.moon ? buildMoon() : buildCity(L, idx, this.hasKey, borders);
     this.world = w; this.scene.add(w.group);
     this.scene.background = new THREE.Color(w.moon ? w.sky : w.fog);
     this.scene.fog = w.fog ? new THREE.Fog(w.fog, 70, 230) : null;
@@ -83,6 +88,13 @@ export class Game {
     }
     this.total = w.cheeses.length;
     this.resetCity(true);
+    this.crossing = false;
+    if (arrive) { // step in from the edge you came through, facing into the city
+      const sx = arrive.side === 'east' ? 1 : -1, H = w.cityHalf;
+      let z = Math.max(-H + 3, Math.min(H - 3, arrive.z)), x = sx * (H - 3);
+      for (let i = 0; i < 40 && w.solid(x, z, 0.5); i++) z += (i % 2 ? -1 : 1) * (i + 1) * 0.8;
+      this.pos.set(x, 0, z); this.facing = this.camYaw = sx > 0 ? -Math.PI / 2 : Math.PI / 2; this.inv = 2;
+    }
     this.running = true; this.paused = false;
     this.hooks.hud({ level: L, item: this.item, hasKey: this.hasKey, moonLeft: L.moon ? this.total : null });
   }
@@ -125,6 +137,13 @@ export class Game {
     this.enemies = []; this.people = [];
     this.removeBait();
     this.running = false;
+  }
+
+  // key picked up but we stay in this city: the border to the next city opens
+  keyTaken() {
+    this.done = false; this.hasKey = false; this.sniffT = 0;
+    if (this.world.key) { this.world.key.mesh.removeFromParent(); this.world.key = null; }
+    for (const b of this.world.borders) if (b.side === 'east') b.setOpen(true, true);
   }
 
   get chef() { return this.enemies.find((e) => e.kind === 'chef'); }
@@ -314,6 +333,13 @@ export class Game {
       if (this.inv <= 0 && !this.done && p.y < 0.6 && Math.hypot(x - p.x, z - p.z) < 0.6) {
         this.push.set((p.x - x) * 6, (p.z - z) * 6); this.knockOver('👟 Oops! Someone kicked you over!', 'squish');
       }
+    }
+
+    // borders to the other city in this country
+    for (const b of w.borders) {
+      b.update(dt, this.t);
+      const H = w.cityHalf, out = b.side === 'east' ? p.x > H - 1.3 : p.x < -H + 1.3;
+      if (b.open && out && !this.crossing) { this.crossing = true; this.hooks.onBorder(b.to, b.side === 'east' ? 'west' : 'east', p.z); }
     }
 
     // which building are we in?

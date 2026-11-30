@@ -35,6 +35,7 @@ Then go to http://localhost:8000. To play on a phone, open that address from the
 ## How it works
 
 - **Cheese** is everywhere. Run into it to collect it (coin sound!). Gold cheese is worth 5.
+- **Borders:** the two cities in each country are joined by a glowing see-through border. Find the key and it fades away; walk through to reach the next city, or walk back any time. Unlocked cities can also be visited from the Map.
 - **Keys** are only in your newest city. They're hidden: on a rooftop you climb with crates, in the middle of a hedge maze, or behind a tiny rat hole. The hiding spot moves every time you play a city.
 - **Shop:** spend cheese on gear: skateboard, spring shoes, cheese bait, cheese magnet, key sniffer, jetpack. Pick which one is on your ITEM button in **Items**.
 - **Map:** swipe to spin the Earth and tap an unlocked city to teleport there.

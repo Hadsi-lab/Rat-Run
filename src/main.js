@@ -42,6 +42,7 @@ const game = new Game({
   onCheese: (v, left) => { updateCheese(); popCheese(v); if (game.level?.moon) updateMoonLeft(left); },
   onKey: (idx) => keyFound(idx),
   onCaught: (kind) => chefCaught(kind),
+  onBorder: (to, side, z) => crossBorder(to, side, z),
   onHurt: (msg) => { toast(msg); updateCheese(); },
   hud: (o) => updateHud(o),
   toast: (m) => toast(m),
@@ -231,6 +232,11 @@ function chefCaught(kind) {
 function keyFound(idx) {
   const next = idx + 1, L = LEVELS[idx], N = LEVELS[next];
   if (next > state.unlocked) { state.unlocked = next; save(); }
+  if (!N.moon && N.country === L.country) { // same country: the border opens and you walk there yourself
+    game.keyTaken();
+    overlay(`<div class="big-emoji spin">🔑</div><h2>You found the key!</h2><p>The border to <b>${N.city}</b> is open. Run to the east edge of ${L.city} and walk through!</p><button class="big-btn" data-act="resume">Let's go!</button>`);
+    return;
+  }
   overlay(`<div class="big-emoji spin">🔑</div><h2>You found the key!</h2><p>${N.moon ? 'It unlocks… a spaceship?!' : `It unlocks ${N.city}${N.country !== L.country ? `, ${N.country}` : ''}!`}</p>`);
   setTimeout(() => travel(L, N, next), 2600);
 }
@@ -247,6 +253,17 @@ function travel(L, N, next) {
   setTimeout(() => startLevel(next), 2800);
 }
 $('#cutscene').addEventListener('click', () => cutscene.skip());
+
+// walking through a border: a quick fade, no loading screen
+function crossBorder(to, side, z) {
+  const f = $('#fade'); f.classList.add('on');
+  setTimeout(() => {
+    game.start(to, { side, z }); resize();
+    const L = LEVELS[to];
+    showBanner(`${L.flag} Welcome to ${L.city}!`, game.hasKey ? 'Find the hidden key 🔑 and watch out for the chef!' : 'Explore, grab cheese, dodge the chef!');
+    requestAnimationFrame(() => f.classList.remove('on'));
+  }, 260);
+}
 
 // ---------- settings ----------
 function renderSettings() {

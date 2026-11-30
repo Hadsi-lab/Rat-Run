@@ -488,7 +488,7 @@ function landmark(w, L, M, cx, cz) {
 }
 
 // ---------- full city ----------
-export function buildCity(L, idx, hasKey = true) {
+export function buildCity(L, idx, hasKey = true, borders = []) {
   const w = new World(); w.sky = L.sky; w.fog = L.fog; w.half = HALF - 0.8;
   const R = mulberry32(9001 + idx * 131);
   const M = {
@@ -596,6 +596,8 @@ export function buildCity(L, idx, hasKey = true) {
   w.walkLoops = [];
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) w.walkLoops.push({ cx: blockC(i), cz: blockC(j), r: B / 2 - 0.9 });
   w.cityHalf = HALF;
+  // glowing see-through borders to the other city in the same country
+  w.borders = borders.map((b) => addBorder(w, b.side, b.open, b.name, b.to));
   // street intersections the chef walks between
   w.nodes = [];
   for (let a = 0; a <= N; a++) for (let b = 0; b <= N; b++) w.nodes.push({ a, b, x: streetC(a), z: streetC(b) });
@@ -604,6 +606,51 @@ export function buildCity(L, idx, hasKey = true) {
   w.chefSpawn = far[Math.floor(Math.random() * far.length)];
   w.finalize();
   return w;
+}
+
+// ---------- borders between cities ----------
+function borderSign(text) {
+  return canvasTex(512, 128, (g, w, h) => {
+    g.fillStyle = 'rgba(20,40,70,0.85)'; g.beginPath(); g.roundRect(4, 4, w - 8, h - 8, 26); g.fill();
+    g.strokeStyle = '#9ff0ff'; g.lineWidth = 6; g.stroke();
+    g.fillStyle = '#ffffff'; g.font = 'bold 60px sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillText(text, w / 2, h / 2 + 4, w - 40);
+  });
+}
+function addBorder(w, side, open, name, to) {
+  const sx = side === 'east' ? 1 : -1, x = sx * (HALF - 0.6), H = 16;
+  const tex = canvasTex(64, 256, (g, cw, ch) => {
+    const gr = g.createLinearGradient(0, 0, 0, ch); gr.addColorStop(0, 'rgba(40,190,255,0.05)'); gr.addColorStop(0.55, 'rgba(40,190,255,0.35)'); gr.addColorStop(1, 'rgba(90,220,255,0.6)');
+    g.fillStyle = gr; g.fillRect(0, 0, cw, ch);
+    g.fillStyle = 'rgba(220,250,255,0.9)'; g.fillRect(0, ch - 6, cw, 6);
+    g.strokeStyle = 'rgba(220,250,255,0.55)'; g.lineWidth = 4; for (let y = -64; y < ch; y += 24) { g.beginPath(); g.moveTo(0, y); g.lineTo(cw, y + 64); g.stroke(); }
+  }, [T / 6, 1]);
+  const mat = new THREE.MeshBasicMaterial({ map: tex, transparent: true, opacity: 1, side: THREE.DoubleSide, depthWrite: false, fog: false });
+  const wall = new THREE.Mesh(new THREE.PlaneGeometry(T, H), mat);
+  wall.rotation.y = PI / 2; wall.position.set(x, H / 2, 0); w.group.add(wall);
+  // a sign over every road that crosses the border
+  const signs = [];
+  for (let k = 0; k <= N; k++) {
+    const sm = new THREE.MeshBasicMaterial({ map: borderSign(''), transparent: true, side: THREE.DoubleSide });
+    const sg = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.9), sm); sg.position.set(x - sx * 0.4, 1.9, streetC(k)); sg.rotation.y = -sx * PI / 2; w.group.add(sg); signs.push(sg);
+  }
+  const col = { minX: sx > 0 ? HALF - 1.4 : -HALF, maxX: sx > 0 ? HALF : -HALF + 1.4, minZ: -HALF, maxZ: HALF, bottom: 0, top: 999 };
+  const b = { side, to, name, wall, mat, signs, col, open: false, fade: 0 };
+  b.setOpen = (o, animate) => {
+    b.open = o;
+    const text = o ? (sx > 0 ? `${name}  →` : `←  ${name}`) : `🔒 ${name}: find the key`;
+    for (const sg of signs) { sg.material.map?.dispose(); sg.material.map = borderSign(text); sg.material.needsUpdate = true; }
+    const i = w.colliders.indexOf(col);
+    if (o && i >= 0) w.colliders.splice(i, 1);
+    if (!o && i < 0) w.colliders.push(col);
+    b.fade = o ? (animate ? 1 : 0) : 1; wall.visible = b.fade > 0; mat.opacity = b.fade;
+  };
+  b.update = (dt, t) => {
+    tex.offset.y = -t * 0.15;
+    if (b.open && b.fade > 0) { b.fade = Math.max(0, b.fade - dt * 0.6); mat.opacity = b.fade; wall.visible = b.fade > 0; }
+    else if (!b.open) mat.opacity = 0.85 + Math.sin(t * 2.5) * 0.15;
+  };
+  b.setOpen(open, false);
+  return b;
 }
 
 // ---------- the cheese moon ----------
@@ -666,7 +713,7 @@ export function buildMoon() {
     const a = R() * PI * 2, d = 4 + Math.sqrt(R()) * 98, x = Math.cos(a) * d, z = Math.sin(a) * d;
     if (w.solid(x, z, 0.6)) continue; w.cheese(x, z, { gold: R() < 0.12 }); placed++;
   }
-  w.spawn.set(0, 0, 0); w.spawnYaw = PI; w.traffic = []; w.walkLoops = [];
+  w.spawn.set(0, 0, 0); w.spawnYaw = PI; w.traffic = []; w.walkLoops = []; w.borders = [];
   w.finalize();
   return w;
 }
