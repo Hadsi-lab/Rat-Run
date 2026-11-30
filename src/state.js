@@ -7,18 +7,20 @@ export const DEFAULTS = {
   owned: {},            // gear bought with cheese
   item: null,           // gear on the ITEM button
   look: {
-    fur: '#a7a7ad',
-    skin: '#ffb3c6',      // ears, nose, hands, feet, tail
-    pattern: '#6d6d75',
+    fur: '#857a6f',
+    skin: '#e7a6a2',      // ears, nose, paws, tail
+    pattern: '#4a423b',
     design: 'plain',
-    hair: 'curly',
+    hair: 'none',
     hairColor: '#2b1d14',
     size: 1,
-    acc: { head: 'xmashat', neck: 'necklace', body: 'cheeseshirt', legs: 'tutu' },
+    acc: { head: null, neck: null, body: null, legs: null },
     accColors: {},
   },
   settings: { volume: 0.7, brightness: 1, track: 'Mouse_Trap 2.0' },
   moonDone: false,
+  profile: { name: '', avatar: 'myrat' },
+  bg: { mode: 'blend', c1: '#ffe58a', c2: '#ffc93c', angle: 180, pattern: 'holes', pc: '#fff3b8', po: 0.6 },
 };
 
 function merge(base, over) {

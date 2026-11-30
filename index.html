@@ -42,7 +42,10 @@
     <!-- HOME / PAUSE -->
     <section class="screen" id="home">
       <div class="home-top">
-        <div class="pill cheese-pill">🧀 <span class="cheese-count">0</span></div>
+        <div class="home-me">
+          <div class="pill cheese-pill">🧀 <span class="cheese-count">0</span></div>
+          <button class="me-chip" data-go="settings" id="home-profile"><img alt="" id="home-avatar"><span id="home-name">Name me ✏️</span></button>
+        </div>
         <h1 class="logo">RAT RUN</h1>
         <nav class="side-nav">
           <button data-go="settings">⚙️ Settings</button>
@@ -52,7 +55,8 @@
       </div>
       <div class="preview-slot" id="home-slot" role="button" aria-label="Customise your rat"><div class="tap-hint">Tap your rat to customise ✏️</div></div>
       <button class="resume-btn" id="btn-resume">RESUME</button>
-      <div class="home-bottom"><button class="items-link" data-go="items">🎒 Items</button><span class="home-where" id="home-where"></span></div>
+      <div class="home-where" id="home-where"></div>
+      <div class="home-bottom"><button class="items-link" data-go="items">🎒 Items</button><button class="items-link" data-go="background">🎨 Background</button></div>
     </section>
 
     <!-- CUSTOMISE -->
@@ -86,12 +90,20 @@
       <div class="topbar"><button class="back" data-back>← Back</button><span></span></div>
       <h2 class="title">Settings</h2>
       <div class="panel">
+        <div id="profile-box"></div>
         <label class="set-row"><span>🎵 Sound</span><select id="set-track"></select></label>
         <label class="set-row"><span>🔊 Volume</span><input type="range" id="set-volume" min="0" max="1" step="0.01"></label>
         <label class="set-row"><span>☀️ Brightness</span><input type="range" id="set-bright" min="0.5" max="1.6" step="0.01"></label>
-        <p class="controls-help"><b>Controls</b><br>Left joystick runs, right joystick turns the camera. JUMP jumps, DUCK hides you from the chef, ITEM uses your gear, POV switches to the rat's eyes.<br>Keyboard: WASD run, Space jump, C duck, F item, V POV, Q/E turn.</p>
+        <p class="controls-help"><b>Controls</b><br>Left joystick runs, right joystick turns the camera. JUMP jumps, DUCK hides you from the chef and cats, ITEM uses your gear, POV switches to the rat's eyes.<br>Keyboard: WASD run, Space jump, C duck, F item, V POV, Q/E turn.</p>
         <button class="small-btn danger" id="set-reset">Start over</button>
       </div>
+    </section>
+
+    <!-- BACKGROUND -->
+    <section class="screen" id="background">
+      <div class="topbar"><button class="back" data-back>← Back</button><h2 class="title small">Background</h2><span></span></div>
+      <div class="preview-slot" id="bg-slot"></div>
+      <div class="cust-panel"><div class="tab-body" id="bg-body"></div></div>
     </section>
 
     <!-- MAP -->

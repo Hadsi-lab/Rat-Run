@@ -1,16 +1,23 @@
-// The playable part: running around a city, collecting cheese, finding the key, escaping the chef.
+// The playable part: running around a city, collecting cheese, finding the key,
+// escaping the chef and cats, dodging dogs, feet and traffic.
 import * as THREE from 'three';
 import { buildCity, buildMoon } from './world.js';
 import { buildRat, animateRat } from './rat.js';
 import { buildChef, animateChef } from './chef.js';
+import { buildCat, buildDog, buildHuman, animateAnimal, animateHuman } from './animals.js';
 import { state, save, itemOn, gearObj } from './state.js';
 import { LEVELS } from './items.js';
 import { readInput, resetInput } from './input.js';
 import * as audio from './audio.js';
 
-const GRAV = 24, JUMP = 8, SPEED = 6.5, R = 0.35, STEP = 0.4;
-const CHEF_R = 0.7, CHEF_WALK = 3, CHEF_RUN = 5.3, CHEF_SEE = 17, CHEF_SEE_DUCK = 5, CHEF_REACH = 1.2;
+const GRAV = 24, JUMP = 8, SPEED = 6.5, R = 0.33, STEP = 0.4;
 const COOLDOWN = { magnet: 14, sniffer: 8, bait: 12 };
+// how each enemy behaves
+const KINDS = {
+  chef: { walk: 3, run: 5.3, see: 17, seeDuck: 5, reach: 1.2, chaseFor: Infinity, harmful: true, r: 0.7, h: 2.6, catchDist: 1.15 },
+  cat:  { walk: 2.4, run: 6.0, see: 12, seeDuck: 3.5, reach: 1.2, chaseFor: 6, harmful: true, r: 0.45, h: 1.2, catchDist: 1.0 },
+  dog:  { walk: 3, run: 6.3, see: 14, seeDuck: 4, reach: 1.2, chaseFor: 8, harmful: false, r: 0.55, h: 1.4, catchDist: 1.1 },
+};
 
 function disposeTree(obj) {
   obj.traverse((o) => {
@@ -22,18 +29,19 @@ function disposeTree(obj) {
 
 export class Game {
   constructor(hooks) {
-    this.hooks = hooks; // { onCheese, onKey, onCaught, hud, toast }
+    this.hooks = hooks; // { onCheese, onKey, onCaught, onHurt, hud, toast }
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(62, 1, 0.1, 900);
+    this.camera = new THREE.PerspectiveCamera(60, 1, 0.05, 1500);
     this.ray = new THREE.Raycaster();
-    this.hemi = new THREE.HemisphereLight('#ffffff', '#666655', 1.1);
-    this.sun = new THREE.DirectionalLight('#fff4e0', 1.8);
+    this.hemi = new THREE.HemisphereLight('#dfeeff', '#5a5040', 0.9);
+    this.sun = new THREE.DirectionalLight('#fff1dc', 2.6);
     this.sun.castShadow = true;
     this.sun.shadow.mapSize.set(2048, 2048);
-    Object.assign(this.sun.shadow.camera, { left: -35, right: 35, top: 35, bottom: -35, near: 1, far: 140 });
-    this.sun.shadow.bias = -0.0005;
+    Object.assign(this.sun.shadow.camera, { left: -32, right: 32, top: 32, bottom: -32, near: 1, far: 160 });
+    this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.02;
     this.scene.add(this.hemi, this.sun, this.sun.target);
     this.paused = false; this.running = false; this.pov = false;
+    this.enemies = []; this.people = [];
   }
 
   start(idx) {
@@ -42,18 +50,27 @@ export class Game {
     this.hasKey = !L.moon && idx === state.unlocked;
     const w = L.moon ? buildMoon() : buildCity(L, idx, this.hasKey);
     this.world = w; this.scene.add(w.group);
-    this.scene.background = new THREE.Color(w.sky);
-    this.scene.fog = w.fog ? new THREE.Fog(w.fog, 60, 200) : null;
-    this.hemi.intensity = w.moon ? 0.7 : 1.1;
-    this.hemi.color.set(w.moon ? '#c8c8ff' : '#ffffff');
-    this.sun.intensity = w.moon ? 2.2 : 1.8;
+    this.scene.background = new THREE.Color(w.moon ? w.sky : w.fog);
+    this.scene.fog = w.fog ? new THREE.Fog(w.fog, 70, 230) : null;
+    this.hemi.intensity = w.moon ? 0.6 : 0.9;
+    this.sun.intensity = w.moon ? 2.4 : 2.6;
     for (const c of w.cheeses) c.home = { pos: c.mesh.position.clone(), baseY: c.baseY };
     this.item = itemOn();
     this.rat = buildRat(state.look, gearObj());
     this.scene.add(this.rat.root);
-    if (L.chef && w.chefSpawn) {
-      this.chef = { model: buildChef(L.chef), pos: new THREE.Vector3(), mode: 'patrol', node: null, prev: null, t: 0, stuck: 0, high: 0, side: 0 };
-      this.scene.add(this.chef.model.root);
+    // enemies: the chef, two cats, two dogs
+    if (L.chef && w.nodes) {
+      const far = (min) => { const ok = w.nodes.filter((n) => Math.hypot(n.x - w.spawn.x, n.z - w.spawn.z) > min); return ok[Math.floor(Math.random() * ok.length)]; };
+      const add = (kind, model, node) => { this.enemies.push({ kind, P: KINDS[kind], model, home: node, pos: new THREE.Vector3(), mode: 'patrol', node: null, prev: null, stuck: 0, high: 0, side: 0, chaseT: 0, bored: 0 }); this.scene.add(model.root); };
+      add('chef', buildChef(L.chef), w.chefSpawn);
+      for (let i = 0; i < 2; i++) add('cat', buildCat(), far(35));
+      for (let i = 0; i < 2; i++) add('dog', buildDog(), far(30));
+    }
+    // people walking the footpaths
+    for (let i = 0; i < (w.walkLoops.length ? 12 : 0); i++) {
+      const loop = w.walkLoops[Math.floor(Math.random() * w.walkLoops.length)];
+      const h = buildHuman(); this.scene.add(h.root);
+      this.people.push({ model: h, loop, u: Math.random() * loop.r * 8, dir: Math.random() < 0.5 ? 1 : -1, speed: 1.8 + Math.random() * 0.8, phase: Math.random() * 6 });
     }
     this.total = w.cheeses.length;
     this.resetCity(true);
@@ -61,26 +78,21 @@ export class Game {
     this.hooks.hud({ level: L, item: this.item, hasKey: this.hasKey, moonLeft: L.moon ? this.total : null });
   }
 
-  // back to the start of the city (when the chef catches you)
+  // back to the start of the city (when the chef or a cat catches you)
   resetCity(first = false) {
     const w = this.world;
-    if (!first) {
-      for (const c of w.cheeses) { c.alive = true; c.mesh.visible = true; c.mesh.position.copy(c.home.pos); c.baseY = c.home.baseY; }
-    }
+    if (!first) for (const c of w.cheeses) { c.alive = true; c.mesh.visible = true; c.mesh.position.copy(c.home.pos); c.baseY = c.home.baseY; }
     this.pos = w.spawn.clone(); this.vy = 0; this.onGround = true;
-    this.facing = w.spawnYaw; this.camYaw = w.spawnYaw; this.camPitch = 0.42;
+    this.facing = w.spawnYaw; this.camYaw = w.spawnYaw; this.camPitch = 0.38;
     this.fuel = 1; this.t = 0; this.done = false; this.moveAmt = 0;
     this.got = 0; this.cityCheese = 0; this.duck = false; this.riding = false;
-    this.magnetT = 0; this.sniffT = 0; this.cool = 0; this.removeBait();
-    this.setRiding(false);
-    if (this.chef) {
-      const n = w.chefSpawn; this.chef.pos.set(n.x, 0, n.z); this.chef.node = n; this.chef.prev = null;
-      this.chef.mode = 'patrol'; this.chef.stuck = 0; this.chef.high = 0;
-    }
+    this.magnetT = 0; this.sniffT = 0; this.cool = 0; this.inv = 0; this.stun = 0; this.squashT = 0; this.push = new THREE.Vector2();
+    this.removeBait(); this.setRiding(false);
+    for (const e of this.enemies) { e.pos.set(e.home.x, 0, e.home.z); e.node = e.home; e.prev = null; e.mode = 'patrol'; e.stuck = 0; e.high = 0; e.chaseT = 0; e.bored = 0; }
     resetInput();
   }
 
-  // the chef got you: lose everything from this city
+  // the chef or a cat got you: lose everything from this city
   caught() {
     const lost = Math.min(state.cheese, this.cityCheese);
     state.cheese -= lost; save();
@@ -88,34 +100,47 @@ export class Game {
     return lost;
   }
 
+  // stepped on, hit by a car, knocked over: lose a bit of cheese and keep going
+  hurt(amount, msg, sound) {
+    const lost = Math.min(state.cheese, amount);
+    state.cheese -= lost; this.cityCheese = Math.max(0, this.cityCheese - lost); save();
+    this.inv = 2.5; this.stun = 0.8;
+    audio[sound]?.();
+    this.hooks.onHurt(lost ? `${msg} -${lost} 🧀` : msg);
+  }
+
   stop() {
     if (this.world) { this.scene.remove(this.world.group); disposeTree(this.world.group); this.world = null; }
     if (this.rat) { this.scene.remove(this.rat.root); disposeTree(this.rat.root); this.rat = null; }
-    if (this.chef) { this.scene.remove(this.chef.model.root); disposeTree(this.chef.model.root); this.chef = null; }
+    for (const e of this.enemies) { this.scene.remove(e.model.root); disposeTree(e.model.root); }
+    for (const p of this.people) { this.scene.remove(p.model.root); disposeTree(p.model.root); }
+    this.enemies = []; this.people = [];
     this.removeBait();
     this.running = false;
   }
+
+  get chef() { return this.enemies.find((e) => e.kind === 'chef'); }
 
   resize(w, h) { this.camera.aspect = w / h; this.camera.updateProjectionMatrix(); }
 
   setRiding(on) {
     this.riding = on;
     const r = this.rat; if (!r || !r.board) return;
-    r.board.visible = on; r.baseY = on ? 0.13 * (state.look.size || 1) : 0;
+    r.board.visible = on; r.baseY = on ? 0.12 * (state.look.size || 1) : 0;
   }
   removeBait() { if (this.bait) { this.scene.remove(this.bait.mesh); this.bait = null; } }
   dropBait() {
     const g = new THREE.Group();
-    const wedge = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.35, 3), new THREE.MeshStandardMaterial({ color: '#c9e265', emissive: '#6a8f00', emissiveIntensity: 0.4 }));
-    wedge.position.y = 0.2; g.add(wedge);
-    for (let i = 0; i < 3; i++) { const s = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.03, 6, 12, Math.PI), new THREE.MeshBasicMaterial({ color: '#7cb518' })); s.position.set((i - 1) * 0.25, 0.7 + i * 0.1, 0); g.add(s); }
+    const wedge = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 0.3, 3), new THREE.MeshStandardMaterial({ color: '#c9e265', emissive: '#6a8f00', emissiveIntensity: 0.4 }));
+    wedge.position.y = 0.17; g.add(wedge);
+    for (let i = 0; i < 3; i++) { const s = new THREE.Mesh(new THREE.TorusGeometry(0.13, 0.025, 6, 12, Math.PI), new THREE.MeshBasicMaterial({ color: '#7cb518' })); s.position.set((i - 1) * 0.22, 0.6 + i * 0.1, 0); g.add(s); }
     g.position.set(this.pos.x, this.groundAt(this.pos.x, this.pos.z, this.pos.y, R), this.pos.z);
     this.scene.add(g); this.bait = { mesh: g, t: 7 };
-    if (this.chef && this.chef.pos.distanceTo(g.position) < 45) this.chef.mode = 'bait';
+    for (const e of this.enemies) if (e.pos.distanceTo(g.position) < 45) e.mode = 'bait';
   }
 
   // ---- collision helpers ----
-  blocked(x, z, y, r = R, h = this.duck ? 0.6 : 1.1) {
+  blocked(x, z, y, r = R, h = this.duck ? 0.4 : 0.6) {
     for (const c of this.world.colliders) {
       if (x + r > c.minX && x - r < c.maxX && z + r > c.minZ && z - r < c.maxZ && y < c.top - STEP && y + h > c.bottom) return true;
     }
@@ -136,7 +161,7 @@ export class Game {
     return ceil;
   }
 
-  useItem(inp) {
+  useItem() {
     const it = this.item; if (!it || this.cool > 0) return;
     if (it === 'skateboard') { this.setRiding(!this.riding); this.duck = false; audio.click(); }
     else if (it === 'springs') { if (this.onGround) { this.vy = JUMP * 1.6; this.onGround = false; this.duck = false; audio.jump(); } }
@@ -145,30 +170,33 @@ export class Game {
       if (!this.hasKey) { this.hooks.toast(this.level.moon ? 'No keys on the moon!' : 'You already found the key here. Go to your newest city!'); return; }
       this.sniffT = 6; this.cool = COOLDOWN.sniffer; audio.click();
     }
-    else if (it === 'bait') { if (this.chef) { this.removeBait(); this.dropBait(); this.cool = COOLDOWN.bait; audio.click(); } else this.hooks.toast('No chef here!'); }
+    else if (it === 'bait') { if (this.enemies.length) { this.removeBait(); this.dropBait(); this.cool = COOLDOWN.bait; audio.click(); } else this.hooks.toast('Nobody to trick here!'); }
   }
 
   update(dt) {
     if (!this.running || this.paused) return;
     dt = Math.min(dt, 0.05); this.t += dt;
-    const w = this.world, p = this.pos, inp = readInput();
+    const w = this.world, p = this.pos, inp = readInput(), s = state.look.size || 1;
     this.cool = Math.max(0, this.cool - dt); this.magnetT = Math.max(0, this.magnetT - dt); this.sniffT = Math.max(0, this.sniffT - dt);
+    this.inv = Math.max(0, this.inv - dt); this.stun = Math.max(0, this.stun - dt); this.squashT = Math.max(0, this.squashT - dt);
 
     if (inp.povPressed) this.pov = !this.pov;
     if (inp.duckPressed) { this.duck = !this.duck; if (this.duck) this.setRiding(false); }
-    if (inp.itemPressed) this.useItem(inp);
+    if (inp.itemPressed && this.stun <= 0) this.useItem();
 
     // camera turning
     this.camYaw -= inp.lx * 2.6 * dt + inp.dragX * 0.006;
-    this.camPitch = Math.max(0.08, Math.min(1.2, this.camPitch + inp.ly * 1.3 * dt + inp.dragY * 0.004));
+    this.camPitch = Math.max(0.05, Math.min(1.2, this.camPitch + inp.ly * 1.3 * dt + inp.dragY * 0.004));
 
     // movement relative to the camera
     const fx = Math.sin(this.camYaw), fz = Math.cos(this.camYaw);
     const rx = -Math.cos(this.camYaw), rz = Math.sin(this.camYaw);
-    const amt = Math.min(1, Math.hypot(inp.mx, inp.my));
-    let vx = (fx * -inp.my + rx * inp.mx), vz = (fz * -inp.my + rz * inp.mx);
+    const stunned = this.stun > 0;
+    const amt = stunned ? 0 : Math.min(1, Math.hypot(inp.mx, inp.my));
+    let vx = stunned ? 0 : (fx * -inp.my + rx * inp.mx), vz = stunned ? 0 : (fz * -inp.my + rz * inp.mx);
     const speed = SPEED * (this.riding ? 1.7 : 1) * (this.duck ? 0.5 : 1);
-    vx *= speed; vz *= speed;
+    vx = vx * speed + this.push.x; vz = vz * speed + this.push.y;
+    this.push.multiplyScalar(Math.max(0, 1 - dt * 5));
     this.moveAmt += (amt - this.moveAmt) * Math.min(1, dt * 10);
     if (this.pov) this.facing = this.camYaw;
     else if (amt > 0.05) {
@@ -182,31 +210,32 @@ export class Game {
     // jumping, gravity, jetpack
     const g = GRAV * w.gravity;
     let thrust = false;
-    if (inp.jumpPressed) {
+    if (inp.jumpPressed && !stunned) {
       if (this.duck) this.duck = false;
       else if (this.onGround) { this.vy = JUMP; this.onGround = false; audio.jump(); }
     }
-    const wantJet = this.item === 'jetpack' && inp.itemHeld;
-    if (wantJet && this.fuel > 0 && this.vy < 2.5) {
+    if (this.item === 'jetpack' && inp.itemHeld && !stunned && this.fuel > 0 && this.vy < 2.5) {
       if (this.onGround) { this.onGround = false; this.vy = Math.max(this.vy, 1); }
       this.vy += (g + 16) * dt; this.fuel = Math.max(0, this.fuel - dt * 0.28); thrust = true; audio.jet();
     }
     this.vy -= g * dt;
-    const H = this.duck ? 0.6 : 1.1;
+    const Hh = this.duck ? 0.4 : 0.6;
     const prevY = p.y; p.y += this.vy * dt;
-    const ceil = this.ceilingAt(p.x, p.z, prevY, H);
-    if (p.y + H > ceil) { p.y = ceil - H; if (this.vy > 0) this.vy = 0; }
+    const ceil = this.ceilingAt(p.x, p.z, prevY, Hh);
+    if (p.y + Hh > ceil) { p.y = ceil - Hh; if (this.vy > 0) this.vy = 0; }
     const ground = this.groundAt(p.x, p.z, Math.max(p.y, prevY));
     if (p.y <= ground) { p.y = ground; this.vy = 0; this.onGround = true; }
     else if (p.y - ground > 0.05) this.onGround = false;
     if (this.onGround && !thrust) this.fuel = Math.min(1, this.fuel + dt * 0.5);
 
     // rat model
-    const r = this.rat, s = state.look.size || 1;
+    const r = this.rat;
     r.root.position.copy(p); r.root.rotation.y = this.facing;
     animateRat(r, this.t, this.duck ? this.moveAmt * 0.5 : this.moveAmt, !this.onGround, { thrust });
-    if (this.duck) { r.rig.scale.set(s * 1.12, s * 0.6, s * 1.12); r.rig.rotation.x = 0.25; } else r.rig.scale.setScalar(s);
-    r.root.visible = !this.pov;
+    if (this.squashT > 0) r.rig.scale.set(s * 1.4, s * 0.25, s * 1.2);
+    else if (this.duck) r.rig.scale.set(s * 1.1, s * 0.7, s * 1.05);
+    else r.rig.scale.setScalar(s);
+    r.root.visible = !this.pov && !(this.inv > 0 && this.squashT <= 0 && Math.floor(this.t * 12) % 2);
 
     // cheese!
     const magnet = this.magnetT > 0;
@@ -214,11 +243,11 @@ export class Game {
       if (!c.alive) continue;
       const m = c.mesh;
       m.rotation.y += dt * 2;
-      m.position.y = c.baseY + Math.sin(this.t * 3 + c.phase) * 0.12;
-      const dx = p.x - m.position.x, dz = p.z - m.position.z, dy = p.y + 0.5 - m.position.y;
+      m.position.y = c.baseY + Math.sin(this.t * 3 + c.phase) * 0.1;
+      const dx = p.x - m.position.x, dz = p.z - m.position.z, dy = p.y + 0.3 - m.position.y;
       const d2 = dx * dx + dz * dz;
       if (magnet && d2 < 64 && Math.abs(dy) < 5) { m.position.x += dx * dt * 6; m.position.z += dz * dt * 6; c.baseY += dy * dt * 6; }
-      if (d2 < 0.9 && Math.abs(dy) < 1.2) {
+      if (d2 < 0.8 && Math.abs(dy) < 1.1) {
         c.alive = false; m.visible = false; this.got++; this.cityCheese += c.value;
         state.cheese += c.value; save();
         c.value > 1 ? audio.bigCoin() : audio.coin();
@@ -232,17 +261,51 @@ export class Game {
     if (w.key && !this.done) {
       const k = w.key; k.mesh.rotation.y += dt * 2; k.mesh.position.y = k.pos.y + Math.sin(this.t * 2) * 0.15;
       k.glow.scale.setScalar(1 + Math.sin(this.t * 4) * 0.15);
-      const dist = Math.hypot(p.x - k.pos.x, p.z - k.pos.z), dy = Math.abs(p.y + 0.5 - k.pos.y);
+      const dist = Math.hypot(p.x - k.pos.x, p.z - k.pos.z), dy = Math.abs(p.y + 0.4 - k.pos.y);
       if (this.sniffT > 0) sniff = dist;
-      if (dist < 1.2 && dy < 1.6) { this.done = true; k.mesh.visible = false; audio.keyFound(); this.hooks.onKey(this.idx); }
+      if (dist < 1.2 && dy < 1.7) { this.done = true; k.mesh.visible = false; audio.keyFound(); this.hooks.onKey(this.idx); }
     }
 
     // bait
-    if (this.bait) { this.bait.t -= dt; this.bait.mesh.rotation.y += dt; if (this.bait.t <= 0) { this.removeBait(); if (this.chef?.mode === 'bait') this.chef.mode = 'patrol'; } }
+    if (this.bait) {
+      this.bait.t -= dt; this.bait.mesh.rotation.y += dt;
+      if (this.bait.t <= 0) { this.removeBait(); for (const e of this.enemies) if (e.mode === 'bait') e.mode = 'patrol'; }
+    }
 
-    // the chef
+    // traffic
+    for (const c of w.traffic) {
+      c.t += c.dir * c.speed * dt;
+      const H = w.cityHalf + 25; if (c.t > H) c.t = -H; if (c.t < -H) c.t = H;
+      const cx = c.axis === 'x' ? c.t : c.lane, cz = c.axis === 'x' ? c.lane : c.t;
+      c.mesh.position.set(cx, 0, cz);
+      if (this.inv <= 0 && !this.done && p.y < 1.2) {
+        const along = c.axis === 'x' ? p.x - cx : p.z - cz, across = c.axis === 'x' ? p.z - cz : p.x - cx;
+        if (Math.abs(along) < 2.5 && Math.abs(across) < 1.2) {
+          const side = Math.sign(across) || 1, push = 9;
+          if (c.axis === 'x') this.push.set(c.dir * 4, side * push); else this.push.set(side * push, c.dir * 4);
+          this.vy = 5; this.onGround = false;
+          this.hurt(10, '🚗 Hit by a car!', 'honk');
+        }
+      }
+    }
+
+    // people walking (watch your tail!)
+    for (const h of this.people) {
+      const lp = h.loop, P = lp.r * 8; h.u = (h.u + h.dir * h.speed * dt + P) % P;
+      const side = Math.floor(h.u / (lp.r * 2)), f = (h.u % (lp.r * 2)) - lp.r;
+      const [x, z, yaw] = [[lp.cx + f, lp.cz - lp.r, Math.PI / 2], [lp.cx + lp.r, lp.cz + f, 0], [lp.cx - f, lp.cz + lp.r, -Math.PI / 2], [lp.cx - lp.r, lp.cz - f, Math.PI]][side];
+      h.model.root.position.set(x, 0.15, z); h.model.root.rotation.y = h.dir > 0 ? yaw : yaw + Math.PI;
+      const near = Math.abs(x - p.x) < 60 && Math.abs(z - p.z) < 60;
+      h.model.root.visible = near;
+      if (near) animateHuman(h.model, this.t * h.speed / 2, h.phase);
+      if (this.inv <= 0 && !this.done && p.y < 0.6 && Math.hypot(x - p.x, z - p.z) < 0.6) {
+        this.squashT = 1; this.hurt(5, '👟 Someone stepped on you!', 'squish');
+      }
+    }
+
+    // the chef, cats and dogs
     let chasing = false;
-    if (this.chef && !this.done) chasing = this.updateChef(dt);
+    if (!this.done) for (const e of this.enemies) if (this.updateEnemy(e, dt) && e.P.harmful) chasing = true;
 
     this.hooks.hud({
       fuel: this.item === 'jetpack' ? this.fuel : null, sniff, chasing,
@@ -251,77 +314,83 @@ export class Game {
     });
 
     // shadows follow the rat
-    this.sun.position.set(p.x + 25, p.y + 45, p.z + 18); this.sun.target.position.copy(p);
+    this.sun.position.set(p.x + 30, p.y + 55, p.z + 20); this.sun.target.position.copy(p);
 
     // camera
     if (this.pov) {
-      const eye = new THREE.Vector3(p.x, p.y + (this.duck ? 0.55 : 1.15) * s, p.z);
-      const pitch = -(this.camPitch - 0.42) * 1.2;
-      this.camera.position.copy(eye).addScaledVector(new THREE.Vector3(fx, 0, fz), 0.25 * s);
+      const eye = new THREE.Vector3(p.x, p.y + (this.duck ? 0.28 : 0.42) * s, p.z).addScaledVector(new THREE.Vector3(fx, 0, fz), 0.55 * s);
+      const pitch = -(this.camPitch - 0.38) * 1.2;
+      this.camera.position.copy(eye);
       this.camera.lookAt(eye.x + fx * Math.cos(pitch) * 10, eye.y + Math.sin(pitch) * 10, eye.z + fz * Math.cos(pitch) * 10);
     } else {
-      const target = new THREE.Vector3(p.x, p.y + 1.0 * s * (this.duck ? 0.6 : 1), p.z);
+      const target = new THREE.Vector3(p.x, p.y + 0.45 * s, p.z);
       const cp = Math.cos(this.camPitch), dir = new THREE.Vector3(-fx * cp, Math.sin(this.camPitch), -fz * cp);
-      let dist = 5.8;
+      let dist = 4.4 * Math.max(1, s);
       this.ray.set(target, dir); this.ray.far = dist;
       const hit = this.ray.intersectObjects(w.blockers, false)[0];
-      if (hit) dist = Math.max(0.8, hit.distance - 0.3);
+      if (hit) dist = Math.max(0.6, hit.distance - 0.25);
       this.camera.position.copy(target).addScaledVector(dir, dist);
       this.camera.lookAt(target);
     }
   }
 
-  // ---- evil chef AI: walks the streets, chases you when he sees you ----
-  updateChef(dt) {
-    const c = this.chef, w = this.world, p = this.pos, cp = c.pos;
+  // ---- enemy AI: walk the streets, chase you when they see you ----
+  updateEnemy(e, dt) {
+    const P = e.P, w = this.world, p = this.pos, cp = e.pos;
     const dist = Math.hypot(p.x - cp.x, p.z - cp.z);
-    const sees = dist < (this.duck ? CHEF_SEE_DUCK : CHEF_SEE);
-    const reachable = p.y < CHEF_REACH;
-    let target = null, speed = CHEF_WALK;
+    const sees = dist < (this.duck ? P.seeDuck : P.see) && e.bored <= 0 && this.inv <= 0;
+    const reachable = p.y < P.reach;
+    let target = null, speed = P.walk;
+    e.bored = Math.max(0, e.bored - dt);
 
-    if (c.mode === 'bait' && this.bait) { target = this.bait.mesh.position; speed = CHEF_RUN; }
-    else if (c.mode === 'chase') {
-      c.high = reachable ? 0 : c.high + dt;
-      if (dist > 26 || (this.duck && dist > 6) || c.high > 3) { c.mode = 'patrol'; c.node = this.nearestNode(cp); c.prev = null; }
-      else { target = p; speed = CHEF_RUN; }
-    } else if (sees && reachable && c.mode !== 'bait') {
-      c.mode = 'chase'; c.high = 0; audio.chefAlert(); target = p; speed = CHEF_RUN;
+    if (e.mode === 'bait' && this.bait) { target = this.bait.mesh.position; speed = P.run; }
+    else if (e.mode === 'chase') {
+      e.high = reachable ? 0 : e.high + dt; e.chaseT += dt;
+      if (dist > 26 || (this.duck && dist > 6) || e.high > 3 || e.chaseT > P.chaseFor) { e.mode = 'patrol'; e.node = this.nearestNode(cp); e.prev = null; if (e.chaseT > P.chaseFor) e.bored = 6; }
+      else { target = p; speed = P.run; }
+    } else if (sees && reachable) {
+      e.mode = 'chase'; e.high = 0; e.chaseT = 0;
+      ({ chef: audio.chefAlert, cat: audio.meow, dog: audio.bark })[e.kind]?.();
+      target = p; speed = P.run;
     }
     if (!target) {
-      if (!c.node) c.node = this.nearestNode(cp);
-      if (Math.hypot(c.node.x - cp.x, c.node.z - cp.z) < 1) {
-        const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([da, db]) => w.nodeAt(c.node.a + da, c.node.b + db)).filter((n) => n && n !== c.prev);
-        c.prev = c.node; c.node = opts[Math.floor(Math.random() * opts.length)];
+      if (!e.node) e.node = this.nearestNode(cp);
+      if (Math.hypot(e.node.x - cp.x, e.node.z - cp.z) < 1) {
+        const opts = [[1, 0], [-1, 0], [0, 1], [0, -1]].map(([da, db]) => w.nodeAt(e.node.a + da, e.node.b + db)).filter((n) => n && n !== e.prev);
+        e.prev = e.node; e.node = opts[Math.floor(Math.random() * opts.length)];
       }
-      target = c.node;
+      target = e.node;
     }
 
-    // move with simple sliding collision; sidestep when stuck
     let dx = target.x - cp.x, dz = target.z - cp.z; const d = Math.hypot(dx, dz) || 1; dx /= d; dz /= d;
-    if (c.side > 0) { c.side -= dt; const t = dx; dx = -dz * c.sideDir; dz = t * c.sideDir; }
+    if (e.side > 0) { e.side -= dt; const t = dx; dx = -dz * e.sideDir; dz = t * e.sideDir; }
     const step = speed * dt, ox = cp.x, oz = cp.z;
     if (d > 0.6) {
-      if (!this.blocked(cp.x + dx * step, cp.z, cp.y, CHEF_R, 2.6)) cp.x += dx * step;
-      if (!this.blocked(cp.x, cp.z + dz * step, cp.y, CHEF_R, 2.6)) cp.z += dz * step;
+      if (!this.blocked(cp.x + dx * step, cp.z, cp.y, P.r, P.h)) cp.x += dx * step;
+      if (!this.blocked(cp.x, cp.z + dz * step, cp.y, P.r, P.h)) cp.z += dz * step;
     }
     const moved = Math.hypot(cp.x - ox, cp.z - oz);
-    cp.y = this.groundAt(cp.x, cp.z, cp.y, CHEF_R);
+    cp.y = this.groundAt(cp.x, cp.z, cp.y, P.r);
     if (d > 0.6 && moved < step * 0.3) {
-      c.stuck += dt;
-      if (c.stuck > 0.4) { c.stuck = 0; c.side = 0.7; c.sideDir = Math.random() < 0.5 ? 1 : -1; if (c.mode === 'patrol') { c.prev = c.node; c.node = this.nearestNode(cp); } }
-    } else c.stuck = 0;
+      e.stuck += dt;
+      if (e.stuck > 0.4) { e.stuck = 0; e.side = 0.7; e.sideDir = Math.random() < 0.5 ? 1 : -1; if (e.mode === 'patrol') { e.prev = e.node; e.node = this.nearestNode(cp); } }
+    } else e.stuck = 0;
 
-    const m = c.model;
+    const m = e.model, near = Math.abs(cp.x - p.x) < 70 && Math.abs(cp.z - p.z) < 70;
+    m.root.visible = near;
     m.root.position.copy(cp);
     if (moved > 0.001) { const yaw = Math.atan2(cp.x - ox, cp.z - oz); let dd = yaw - m.root.rotation.y; dd = Math.atan2(Math.sin(dd), Math.cos(dd)); m.root.rotation.y += dd * Math.min(1, dt * 10); }
-    animateChef(m, this.t, Math.min(1, moved / (step || 1)), c.mode === 'chase');
+    if (near) (e.kind === 'chef' ? animateChef : animateAnimal)(m, this.t, Math.min(1, moved / (step || 1)), e.mode === 'chase');
 
-    // caught!
-    if (c.mode === 'chase' && dist < 1.15 && reachable) {
-      this.paused = true; audio.caught();
-      this.hooks.onCaught();
+    if (e.mode === 'chase' && dist < P.catchDist && reachable && this.inv <= 0) {
+      if (P.harmful) { this.paused = true; audio.caught(); this.hooks.onCaught(e.kind); }
+      else { // a dog bowls you over, then gets bored
+        const k = 1 / (dist || 1); this.push.set((p.x - cp.x) * k * 8, (p.z - cp.z) * k * 8); this.vy = 4; this.onGround = false;
+        this.inv = 1.5; this.stun = 0.7; e.mode = 'patrol'; e.bored = 6; e.node = this.nearestNode(cp);
+        audio.bark(); this.hooks.toast('🐶 Woof! A dog knocked you over!');
+      }
     }
-    return c.mode === 'chase';
+    return e.mode === 'chase';
   }
 
   nearestNode(pos) {

@@ -9,6 +9,7 @@ import { Cutscene } from './cutscene.js';
 import { Globe } from './globe.js';
 import { setupControls } from './input.js';
 import * as audio from './audio.js';
+import { avatarURL, renderProfile, applyBackground, renderBackgroundEditor } from './profile.js';
 
 const $ = (s) => document.querySelector(s);
 const canvas = $('#gl');
@@ -16,7 +17,7 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: true 
 renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-renderer.toneMapping = THREE.LinearToneMapping;
+renderer.toneMapping = THREE.ACESFilmicToneMapping;
 renderer.setClearColor(0x000000, 0);
 
 // ---------- menu rat ----------
@@ -24,8 +25,9 @@ const pScene = new THREE.Scene();
 const pCam = new THREE.PerspectiveCamera(35, 1, 0.1, 50);
 pScene.add(new THREE.HemisphereLight('#ffffff', '#bba070', 1.4));
 const keyLight = new THREE.DirectionalLight('#ffffff', 1.6); keyLight.position.set(2, 4, 3); pScene.add(keyLight);
-const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.9, 1, 0.12, 40), new THREE.MeshStandardMaterial({ color: '#7fbf5a', roughness: 0.9 }));
-pedestal.position.y = -0.06; pScene.add(pedestal);
+const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.32, 0.1, 48), new THREE.MeshStandardMaterial({ color: '#6f9f4a', roughness: 1 }));
+pedestal.position.y = -0.05; pedestal.receiveShadow = true; pScene.add(pedestal);
+keyLight.castShadow = true; keyLight.shadow.mapSize.set(1024, 1024);
 let pRat = null, pYaw = 0.5, pDragging = false;
 function refreshRat() {
   if (pRat) pScene.remove(pRat.root);
@@ -39,7 +41,8 @@ let mode = 'menu', returnTo = 'home';
 const game = new Game({
   onCheese: (v, left) => { updateCheese(); popCheese(v); if (game.level?.moon) updateMoonLeft(left); },
   onKey: (idx) => keyFound(idx),
-  onCaught: () => chefCaught(),
+  onCaught: (kind) => chefCaught(kind),
+  onHurt: (msg) => { toast(msg); updateCheese(); },
   hud: (o) => updateHud(o),
   toast: (m) => toast(m),
 });
@@ -58,6 +61,8 @@ function show(id) {
   if (id === 'settings') renderSettings();
   if (id === 'map') globe.refresh(state.unlocked);
   if (id === 'home') renderHome();
+  if (id === 'background') renderBackgroundEditor($('#bg-body'));
+  if (id === 'settings') renderProfile($('#profile-box'), () => {});
   updateCheese();
 }
 const inGame = () => game.running && !game.done;
@@ -76,7 +81,9 @@ function updateCheese() { document.querySelectorAll('.cheese-count').forEach((e)
 function renderHome() {
   const L = inGame() ? game.level : LEVELS[state.unlocked];
   $('#btn-resume').textContent = !inGame() && state.unlocked === 0 && state.cheese === 0 ? 'PLAY' : 'RESUME';
-  $('#home-where').textContent = `${L.flag} ${L.city}`;
+  $('#home-where').textContent = inGame() ? `You're in ${L.flag} ${L.city}` : `Next: ${L.flag} ${L.city}`;
+  $('#home-avatar').src = avatarURL();
+  $('#home-name').textContent = state.profile.name || 'Name me ✏️';
 }
 $('#home-slot').addEventListener('click', () => { audio.click(); returnTo = 'home'; show('customise'); });
 $('#btn-resume').addEventListener('click', () => {
@@ -210,9 +217,9 @@ function overlay(html) {
 }
 function hideOverlay() { $('#overlay').classList.add('hidden'); game.paused = false; }
 
-function chefCaught() {
+function chefCaught(kind) {
   const lost = Math.min(state.cheese, game.cityCheese);
-  overlay(`<div class="big-emoji">👨‍🍳</div><h2>The chef got you!</h2>
+  overlay(`<div class="big-emoji">${kind === 'cat' ? '🐱' : '👨‍🍳'}</div><h2>${kind === 'cat' ? 'A cat got you!' : 'The chef got you!'}</h2>
     <p>You lose everything from ${game.level.city}${lost ? `, including <b>${lost} 🧀</b>` : ''}. Your gear is safe.</p>
     <button class="big-btn" data-act="retry">Try again</button>`);
 }
@@ -249,9 +256,10 @@ $('#set-bright').addEventListener('input', (e) => { state.settings.brightness = 
 $('#set-reset').addEventListener('click', () => {
   overlay(`<h2>Start over?</h2><p>This deletes your cheese, gear and unlocked cities.</p><button class="big-btn" data-act="reset">Yes, start over</button><button class="big-btn alt" data-act="resume">No, keep my stuff</button>`);
 });
-function doReset() { resetSave(); game.stop(); refreshRat(); renderSettings(); updateCheese(); applyBrightness(); audio.setVolume(state.settings.volume); audio.playTrack(state.settings.track); returnTo = 'home'; toast('Fresh start!'); }
-function applyBrightness() { renderer.toneMappingExposure = state.settings.brightness; }
+function doReset() { resetSave(); applyBackground(); game.stop(); refreshRat(); renderSettings(); updateCheese(); applyBrightness(); audio.setVolume(state.settings.volume); audio.playTrack(state.settings.track); returnTo = 'home'; toast('Fresh start!'); }
+function applyBrightness() { renderer.toneMappingExposure = state.settings.brightness * 1.1; }
 applyBrightness();
+applyBackground();
 audio.setVolume(state.settings.volume);
 audio.playTrack(state.settings.track); // starts once audio is unlocked by a tap
 addEventListener('pointerdown', () => { audio.initAudio(); }, { passive: true });
@@ -279,7 +287,7 @@ function renderSlot(slot, dt, t) {
   animateRat(pRat, t, 0, false, { wave: true });
   const s = state.look.size || 1;
   pCam.aspect = r.width / r.height;
-  pCam.position.set(0, 0.9 * s, (4.6 * Math.max(1, s * 0.9)) / Math.min(1, pCam.aspect * 1.1)); pCam.lookAt(0, 0.7 * s, 0); pCam.updateProjectionMatrix();
+  pCam.position.set(0, 0.85 * s, (3.1 * s) / Math.min(1, pCam.aspect * 1.05)); pCam.lookAt(0, 0.32 * s, -0.2 * s); pCam.updateProjectionMatrix();
   renderer.render(pScene, pCam);
 }
 

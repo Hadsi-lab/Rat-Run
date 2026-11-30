@@ -8,7 +8,8 @@ A 3D browser game. You're a rat running around cities, collecting cheese and hun
 - **Italy:** Rome → Venice
 - Then a flying saucer takes you to **the Cheese Moon** 🌕
 
-Watch out for the **evil chef** in every city (dressed for that city). If he catches you, you lose everything you got in that city, including its cheese. Gear you bought is safe.
+Watch out for the **evil chef** (dressed for each city) and **cats**. If they catch you, you lose everything you got in that city, including its cheese. Gear you bought is safe.
+**Dogs** chase you and knock you over. **People** can step on you (-5 cheese) and **cars** can hit you (-10 cheese). Cars drive on the left in Australia and Japan.
 
 ## Play
 
@@ -38,7 +39,8 @@ Then go to http://localhost:8000. To play on a phone, open that address from the
 - **Shop:** spend cheese on gear: skateboard, spring shoes, cheese bait, cheese magnet, key sniffer, jetpack. Pick which one is on your ITEM button in **Items**.
 - **Map:** swipe to spin the Earth and tap an unlocked city to teleport there.
 - **Customise:** tap your rat on the home screen. Outfits, colours, hair, size and fur designs are all free.
-- **Settings:** music track, volume, brightness.
+- **Settings:** your name and profile picture (your own rat, other rats, cheese or the moon), music track, volume, brightness.
+- **Background:** change the home screen background: one colour, two colours blending, or a glow, plus patterns.
 
 Progress saves automatically in the browser.
 
@@ -50,6 +52,8 @@ Progress saves automatically in the browser.
 | `src/game.js` | Player movement, physics, camera, collecting, chef AI |
 | `src/world.js` | Builds the cities, key hiding spots and the moon |
 | `src/chef.js` | The evil chef, his outfits and animation |
+| `src/animals.js` | Cats, dogs and people |
+| `src/profile.js` | Profile picture, name and background editor |
 | `src/globe.js` | The spinning Earth map |
 | `src/rat.js` | The rat model, outfits, hair and gear |
 | `src/customise.js` | Customise screen and colour picker |

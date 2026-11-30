@@ -55,16 +55,16 @@ export const SWATCHES = [
 // strategy = where the key hides: roof (climb crates), maze (hedge maze), hole (rat hole into courtyard)
 // chef = what the evil chef wears in that city
 export const LEVELS = [
-  { id: 'sydney', country: 'Australia', flag: '🇦🇺', city: 'Sydney', lat: -33.87, lon: 151.21, strategy: 'roof', keyH: 6, chef: 'sydney',
+  { id: 'sydney', country: 'Australia', flag: '🇦🇺', city: 'Sydney', lat: -33.87, lon: 151.21, strategy: 'roof', keyH: 6, chef: 'sydney', driveLeft: true,
     sky: '#8fd3ff', fog: '#cdeeff', ground: '#5c6066', walk: '#e2d3b5', roof: '#6b7c8c',
     buildings: ['#e8d2a6', '#f4efe6', '#9ec9e2', '#d8b98a', '#c9d6df'], hmin: 7, hmax: 16, landmark: 'opera' },
-  { id: 'melbourne', country: 'Australia', flag: '🇦🇺', city: 'Melbourne', lat: -37.81, lon: 144.96, strategy: 'maze', chef: 'melbourne',
+  { id: 'melbourne', country: 'Australia', flag: '🇦🇺', city: 'Melbourne', lat: -37.81, lon: 144.96, strategy: 'maze', chef: 'melbourne', driveLeft: true,
     sky: '#b7cde0', fog: '#dde7f0', ground: '#55595e', walk: '#c9c4bc', roof: '#4a4f57',
     buildings: ['#9a8f86', '#b5543c', '#d8cfc4', '#6f7c87', '#c58b5a'], hmin: 7, hmax: 15, landmark: 'clock' },
-  { id: 'tokyo', country: 'Japan', flag: '🇯🇵', city: 'Tokyo', lat: 35.68, lon: 139.69, strategy: 'hole', chef: 'tokyo',
+  { id: 'tokyo', country: 'Japan', flag: '🇯🇵', city: 'Tokyo', lat: 35.68, lon: 139.69, strategy: 'hole', chef: 'tokyo', driveLeft: true,
     sky: '#ffc8dd', fog: '#ffe3ee', ground: '#4f5257', walk: '#d4d0cb', roof: '#3d4148',
     buildings: ['#e5e5e5', '#b8c0c8', '#f2d0d9', '#a0b4c8', '#d9d2c5'], hmin: 9, hmax: 18, landmark: 'redtower' },
-  { id: 'kyoto', country: 'Japan', flag: '🇯🇵', city: 'Kyoto', lat: 35.01, lon: 135.77, strategy: 'maze', chef: 'kyoto',
+  { id: 'kyoto', country: 'Japan', flag: '🇯🇵', city: 'Kyoto', lat: 35.01, lon: 135.77, strategy: 'maze', chef: 'kyoto', driveLeft: true,
     sky: '#ffd6c2', fog: '#fff0e6', ground: '#5d5853', walk: '#d8ccb8', roof: '#3b3a3a',
     buildings: ['#f3ead8', '#8b5e3c', '#e9dcc3', '#6e4b33', '#d6c7a9'], hmin: 4, hmax: 8, landmark: 'pagoda' },
   { id: 'paris', country: 'France', flag: '🇫🇷', city: 'Paris', lat: 48.86, lon: 2.35, strategy: 'roof', keyH: 6, chef: 'paris',

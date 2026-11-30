@@ -96,6 +96,22 @@ export function caught() {
   if (!ok()) return; const t = ctx.currentTime;
   [392, 370, 349, 330].forEach((f, i) => tone(f, t + i * 0.28, i === 3 ? 0.8 : 0.3, { type: 'sawtooth', vol: 0.1, slideTo: i === 3 ? 250 : null }));
 }
+export function meow() {
+  if (!ok()) return; const t = ctx.currentTime;
+  tone(600, t, 0.25, { type: 'sawtooth', vol: 0.07, slideTo: 900 }); tone(900, t + 0.22, 0.35, { type: 'sawtooth', vol: 0.07, slideTo: 450 });
+}
+export function bark() {
+  if (!ok()) return; const t = ctx.currentTime;
+  for (const d of [0, 0.22]) { tone(260, t + d, 0.12, { type: 'square', vol: 0.12, slideTo: 140 }); noise(t + d, 0.1, 0.12, sfx, 900); }
+}
+export function honk() {
+  if (!ok()) return; const t = ctx.currentTime;
+  tone(415, t, 0.35, { type: 'square', vol: 0.1 }); tone(349, t, 0.35, { type: 'square', vol: 0.1 });
+}
+export function squish() {
+  if (!ok()) return; const t = ctx.currentTime;
+  tone(500, t, 0.25, { type: 'sine', vol: 0.25, slideTo: 80 }); noise(t, 0.15, 0.15, sfx, 300);
+}
 export function click() { if (ok()) tone(880, ctx.currentTime, 0.05, { type: 'triangle', vol: 0.1 }); }
 export function nope() { if (ok()) tone(200, ctx.currentTime, 0.2, { type: 'sawtooth', vol: 0.08, slideTo: 120 }); }
 export function whoosh() {

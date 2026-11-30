@@ -26,7 +26,7 @@ function hslToHex(h, s, l) {
 
 // Colour picker with "Grid" and "Spectrum + sliders" modes (like the drawing).
 let pickerMode = 'grid';
-function colorPicker(el, value, onPick) {
+export function colorPicker(el, value, onPick) {
   el.innerHTML = `
     <div class="subtabs"><button data-m="grid">Grid</button><button data-m="spec">Spectrum + sliders</button></div>
     <div class="picker-body"></div>`;
