@@ -1,7 +1,7 @@
 // Wires everything together: screens, the menu rat, the map, the game and the cutscene.
 import * as THREE from 'three';
 import { state, save, resetSave, itemOn, gearObj } from './state.js';
-import { GEAR, LEVELS } from './items.js';
+import { GEAR, LEVELS, OLD_ORDER } from './items.js';
 import { buildRat, animateRat } from './rat.js';
 import { initCustomise } from './customise.js';
 import { Game } from './game.js';
@@ -35,12 +35,17 @@ function refreshRat() {
   pRat = buildRat(state.look, gearObj()); pScene.add(pRat.root);
   if (pRat.board) { pRat.board.visible = false; pRat.baseY = 0; }
 }
+// saves from before the world tour got bigger: move progress onto the new route
+if (state.route !== 2) {
+  const id = OLD_ORDER[state.unlocked] || 'sydney', n = LEVELS.findIndex((L) => L.id === id);
+  state.unlocked = Math.max(0, n); state.route = 2; save();
+}
 refreshRat();
 
 // ---------- game, globe, cutscene ----------
 let mode = 'menu', returnTo = 'home';
 const game = new Game({
-  onCheese: (v, left) => { updateCheese(); popCheese(v); if (game.level?.moon) updateMoonLeft(left); },
+  onCheese: (v) => { updateCheese(); popCheese(v); },
   onKey: (idx) => keyFound(idx),
   onCaught: (kind) => chefCaught(kind),
   onBorder: (to, side, z) => crossBorder(to, side, z),
@@ -135,7 +140,7 @@ function refreshGameItem() {
   game.scene.remove(game.rat.root);
   game.rat = buildRat(state.look, gearObj()); game.scene.add(game.rat.root);
   game.item = itemOn(); game.setRiding(false);
-  updateHud({ level: game.level, item: game.item, hasKey: game.hasKey, moonLeft: game.level.moon ? game.total - game.got : null });
+  updateHud({ level: game.level, item: game.item, hasKey: game.hasKey });
 }
 
 // ---------- loading & starting cities ----------
@@ -149,7 +154,12 @@ function startLevel(i) {
     setTimeout(() => {
       show('hud');
       const L = LEVELS[i];
-      if (L.moon) showBanner('🌕 The Cheese Moon!', 'You made it! Collect every last bit of cheese!');
+      if (L.moon) {
+        // reaching the moon means you've beaten the game
+        const first = !state.moonDone; state.moonDone = true; save();
+        if (first) setTimeout(() => overlay(`<div class="big-emoji spin">🏆</div><h2>You beat Rat Run!</h2><p>${state.profile.name ? state.profile.name + ', you' : 'You'} made it all the way around the world to the Cheese Moon! Have a wander and munch whatever you like.</p><button class="big-btn" data-act="resume">🧀 Explore the moon</button><button class="big-btn alt" data-act="home">🏠 Home</button>`), 900);
+        else showBanner('🌕 The Cheese Moon', 'Welcome back! Munch away.');
+      }
       else if (game.hasKey) showBanner(`${L.flag} ${L.city}, ${L.country}`, 'Find the hidden key 🔑 and watch out for the chef!');
       else showBanner(`${L.flag} ${L.city}, ${L.country}`, 'You already found this key. Grab cheese, dodge the chef!');
     }, Math.max(0, 1300 - (performance.now() - t0)));
@@ -160,8 +170,7 @@ function startLevel(i) {
 function updateHud(o) {
   if (o.level) {
     $('#hud-level').textContent = `${o.level.flag} ${o.level.city}`;
-    $('#hud-moon').classList.toggle('hidden', o.moonLeft == null);
-    if (o.moonLeft != null) updateMoonLeft(o.moonLeft);
+    $('#hud-moon').classList.add('hidden');
     const g = GEAR.find((x) => x.id === o.item);
     $('#item-icon').textContent = g ? g.icon : '—';
     $('#btn-item').classList.toggle('empty', !g);
@@ -184,13 +193,6 @@ function updateHud(o) {
   if (o.duck !== undefined) $('#btn-duck').classList.toggle('active', o.duck);
   if (o.pov !== undefined) $('#btn-pov').classList.toggle('active', o.pov);
   if (o.chasing !== undefined) $('#hud').classList.toggle('danger', o.chasing);
-}
-function updateMoonLeft(left) {
-  $('#hud-moon').textContent = `🌕 ${left} left`;
-  if (left === 0 && !state.moonDone) {
-    state.moonDone = true; save();
-    setTimeout(() => overlay(`<h2>🏆 You beat Rat Run!</h2><p>You ate the whole cheese moon. Legend.</p><button class="big-btn" data-act="home">Home</button><button class="big-btn alt" data-act="resume">Keep playing</button>`), 600);
-  }
 }
 function popCheese(v) {
   const el = document.createElement('div'); el.className = 'pop'; el.textContent = `+${v} 🧀`;
@@ -356,7 +358,7 @@ requestAnimationFrame(frame);
 setTimeout(() => show('home'), 1800);
 
 // handy for testing in the browser console
-window.ratrun = { state, game, startLevel, show };
+window.ratrun = { state, game, startLevel, show, cutscene };
 
 // install as an app (works on the real website; quietly skipped anywhere it isn't allowed)
 if ('serviceWorker' in navigator && (location.protocol === 'https:' || location.hostname === 'localhost')) {

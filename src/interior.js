@@ -10,6 +10,13 @@ const SIGNS = {
   Japan: { kitchen: 'RAMEN', shop: 'KONBINI', cafe: 'KISSATEN', bakery: 'PAN-YA' },
   France: { kitchen: 'BISTRO', shop: 'ÉPICERIE', cafe: 'CAFÉ', bakery: 'BOULANGERIE' },
   Italy: { kitchen: 'TRATTORIA', shop: 'ALIMENTARI', cafe: 'CAFFÈ', bakery: 'PANETTERIA' },
+  China: { kitchen: '面馆 NOODLES', shop: '超市 MARKET', cafe: '茶馆 TEA', bakery: '包子 BUNS' },
+  India: { kitchen: 'CURRY HOUSE', shop: 'KIRANA STORE', cafe: 'CHAI STALL', bakery: 'MITHAI SWEETS' },
+  Egypt: { kitchen: 'KOSHARY', shop: 'SOUK', cafe: 'AHWA CAFÉ', bakery: 'FATEER' },
+  'United Kingdom': { kitchen: 'FISH & CHIPS', shop: 'CORNER SHOP', cafe: 'TEA ROOM', bakery: 'BAKERY' },
+  Norway: { kitchen: 'RESTAURANT', shop: 'BUTIKK', cafe: 'KAFÉ', bakery: 'BAKERI' },
+  USA: { kitchen: 'DINER', shop: 'DELI', cafe: 'COFFEE', bakery: 'BAGELS' },
+  Brazil: { kitchen: 'CHURRASCARIA', shop: 'MERCADO', cafe: 'CAFÉ', bakery: 'PADARIA' },
 };
 export const PLACE_NAMES = { kitchen: 'a restaurant kitchen', shop: 'a shop', house: 'someone\'s house', cafe: 'a café', bakery: 'a bakery' };
 const ICON = { kitchen: '🍳', shop: '🛒', house: '🏠', cafe: '☕', bakery: '🥐' };

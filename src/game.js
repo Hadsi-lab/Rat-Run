@@ -314,12 +314,12 @@ export class Game {
     // traffic
     for (const c of w.traffic) {
       c.t += c.dir * c.speed * dt;
-      const H = w.cityHalf + 25; if (c.t > H) c.t = -H; if (c.t < -H) c.t = H;
+      if (c.t > c.max) c.t = c.min; if (c.t < c.min) c.t = c.max;
       const cx = c.axis === 'x' ? c.t : c.lane, cz = c.axis === 'x' ? c.lane : c.t;
       c.mesh.position.set(cx, 0, cz);
       if (this.inv <= 0 && !this.done && p.y < 1.2) {
         const along = c.axis === 'x' ? p.x - cx : p.z - cz, across = c.axis === 'x' ? p.z - cz : p.x - cx;
-        if (Math.abs(along) < 2.5 && Math.abs(across) < 1.2) {
+        if (Math.abs(along) < c.hl + 0.1 && Math.abs(across) < c.hw + 0.1) {
           const side = Math.sign(across) || 1, push = 9;
           if (c.axis === 'x') this.push.set(c.dir * 4, side * push); else this.push.set(side * push, c.dir * 4);
           this.vy = 5; this.onGround = false;

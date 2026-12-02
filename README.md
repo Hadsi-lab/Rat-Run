@@ -2,11 +2,25 @@
 
 A 3D browser game. You're a rat running around cities, collecting cheese and hunting for the hidden key that unlocks the next city.
 
-- **Australia:** Sydney → Melbourne
-- **Japan:** Tokyo → Kyoto
-- **France:** Paris → Lyon
-- **Italy:** Rome → Venice
-- Then a flying saucer takes you to **the Cheese Moon** 🌕
+A trip around the world, two cities per country, joined by a glowing border:
+
+| Country | Cities | Famous places |
+|---|---|---|
+| Australia | Sydney → Melbourne | Opera House, Harbour Bridge, Sydney Tower · Flinders St clock, Eureka Tower, trams |
+| Japan | Tokyo → Kyoto | Tokyo Tower, Shibuya crossing · pagoda & torii gates, Golden Pavilion, cherry blossoms |
+| China | Beijing → Shanghai | Forbidden City, Temple of Heaven, Great Wall · Oriental Pearl Tower, Shanghai Tower, the Bund |
+| India | Delhi → Agra | India Gate, Red Fort, Lotus Temple · Taj Mahal, Agra Fort |
+| Egypt | Cairo → Giza | mosque, bazaar, the Nile · Great Pyramid (climb it!), Sphinx |
+| Italy | Rome → Venice | Colosseum, Pantheon, Trevi Fountain · canals, St Mark's |
+| France | Paris → Lyon | Eiffel Tower, Arc de Triomphe, Louvre · fountain, Fourvière basilica |
+| United Kingdom | London → Edinburgh | Big Ben, London Eye, Tower Bridge, red buses · Castle Rock, Scott Monument |
+| Norway | Oslo → Bergen | Opera house roof you can walk up, City Hall, fjord · Bryggen's red wooden houses, fish market |
+| USA | New York → Honolulu | Statue of Liberty, Empire State, Times Square, yellow cabs · Aloha Tower, beach, Diamond Head |
+| Brazil | Rio de Janeiro → São Paulo | Selarón Steps, Lapa Arches, Copacabana, Sugarloaf & Christ the Redeemer · MASP, Copan |
+
+Each city has its own buildings, roofs, trees, street details and traffic.
+
+- Then a rocket flies you to **the Cheese Moon** 🌕. Getting there means you've beaten the game; the moon is covered in giant cheeses to explore.
 
 Watch out for the **evil chef** (dressed for each city) and **cats**. If they catch you, you lose everything you got in that city, including its cheese. Gear you bought is safe.
 **Dogs**, **people** and **cars** can knock you onto your back for a moment, but you don't lose any cheese. Cars drive on the left in Australia and Japan.
@@ -66,6 +80,8 @@ Progress saves automatically in the browser.
 | `src/chef.js` | The evil chef, his outfits and animation |
 | `src/animals.js` | Cats, dogs and people |
 | `src/interior.js` | Buildings you can go inside |
+| `src/cities.js` | Each city's roofs, trees, vehicles, street details and scenery |
+| `src/landmarks.js` | The famous places |
 | `src/profile.js` | Profile picture, name and background editor |
 | `src/globe.js` | The spinning Earth map |
 | `src/rat.js` | The rat model, outfits, hair and gear |

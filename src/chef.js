@@ -11,6 +11,10 @@ function stripes(a, b, n = 8, vertical = false) {
   for (let i = 0; i < n; i++) vertical ? g.fillRect(i * (64 / n), 0, 32 / n, 64) : g.fillRect(0, i * (64 / n), 64, 32 / n);
   const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 }
+function canvasTex(draw) {
+  const c = document.createElement('canvas'); c.width = c.height = 64; draw(c.getContext('2d'));
+  const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
+}
 function floral(base, dots) {
   const c = document.createElement('canvas'); c.width = c.height = 64; const g = c.getContext('2d');
   g.fillStyle = base; g.fillRect(0, 0, 64, 64);
@@ -117,6 +121,56 @@ export function buildChef(outfit) {
       for (let i = 0; i < 12; i++) { const a = (i / 12) * PI * 2, leaf = new THREE.Mesh(sph(0.08, 8, 6), mat('#6a994e')); leaf.scale.set(1, 0.5, 1.6); leaf.position.set(Math.cos(a) * 0.46, 0.27, Math.sin(a) * 0.46); head.add(leaf); }
       shoes(mat('#8b5a2b'), true); thongStrap(mat('#8b5a2b'));
     } break;
+    case 'beijing': case 'shanghai': { // silk tang suit / long changshan robe with knot buttons
+      const silk = mat(outfit === 'beijing' ? '#b3261e' : '#1f4e8c', { roughness: 0.35 });
+      if (outfit === 'shanghai') robe(silk, 0.2); else { torso(silk, 0.72); pants(mat('#1b1b1b')); }
+      sleeves(silk, 0.7);
+      for (let i = 0; i < 4; i++) { const k = new THREE.Mesh(sph(0.045), mat('#e1a92a', { metalness: 0.6 })); k.position.set(0.0, 2.0 - i * 0.25, 0.86 - i * 0.02); rig.add(k); }
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.33, 0.36, 0.15, 16), silk); collar.position.y = 2.15; rig.add(collar);
+      shoes(mat('#1b1b1b'), true);
+    } break;
+    case 'delhi': case 'agra': { // long kurta with a scarf
+      const k = mat(outfit === 'delhi' ? '#f4f1ea' : '#2a9d8f'); robe(k, 0.55); sleeves(k, 0.7); pants(mat('#f4f1ea'), 0.22);
+      const scarf = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.1, 8, 20), mat(outfit === 'delhi' ? '#f77f00' : '#e9c46a')); scarf.rotation.x = PI / 2; scarf.position.y = 2.05; rig.add(scarf);
+      if (outfit === 'agra') { const vest = new THREE.Mesh(new THREE.SphereGeometry(0.9, 20, 12, 0, PI * 2, 0, PI * 0.5), mat('#c9a227', { metalness: 0.3 })); vest.scale.copy(belly.scale); vest.position.copy(belly.position); rig.add(vest); }
+      shoes(mat('#8b5a2b'), true); thongStrap(mat('#8b5a2b'));
+    } break;
+    case 'cairo': { const g = mat('#f4f1ea'); robe(g, 0); sleeves(g, 0.75); const sash = new THREE.Mesh(new THREE.TorusGeometry(0.87, 0.08, 8, 24), mat('#c1121f')); sash.rotation.x = PI / 2; sash.position.y = 1.15; rig.add(sash); shoes(mat('#8b5a2b'), true); } break;
+    case 'giza': { // ancient Egyptian: white kilt, gold belt and a big gold collar
+      shorts(mat('#f4f1ea'), 0.3);
+      const belt = new THREE.Mesh(new THREE.TorusGeometry(0.82, 0.06, 8, 24), mat('#d4a64a', { metalness: 0.8 })); belt.rotation.x = PI / 2; belt.position.y = 0.92; rig.add(belt);
+      const coll = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.75, 0.25, 24, 1, true), new THREE.MeshStandardMaterial({ map: stripes('#d4a64a', '#1f4e8c', 4), side: THREE.DoubleSide, metalness: 0.5 })); coll.position.y = 2.05; rig.add(coll);
+      shoes(mat('#c9a227'), true); thongStrap(mat('#c9a227'));
+    } break;
+    case 'london': { // tweed suit and a red tie
+      const tweed = new THREE.MeshStandardMaterial({ map: stripes('#6b6b63', '#57574f', 10, true), roughness: 1 }); torso(tweed, 0.75); sleeves(tweed, 0.75); pants(tweed);
+      const tie = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.6, 0.04), mat('#c1121f')); tie.position.set(0, 1.85, 0.88); rig.add(tie);
+      shoes(dark);
+    } break;
+    case 'edinburgh': { // tartan kilt with a sporran and long socks
+      const tart = canvasTex((g) => { g.fillStyle = '#9b1b1b'; g.fillRect(0, 0, 64, 64); g.fillStyle = 'rgba(20,40,90,0.7)'; for (let i = 0; i < 64; i += 16) { g.fillRect(i, 0, 6, 64); g.fillRect(0, i, 64, 6); } g.fillStyle = 'rgba(255,255,255,0.5)'; for (let i = 8; i < 64; i += 16) { g.fillRect(i, 0, 1, 64); g.fillRect(0, i, 64, 1); } });
+      torso(white, 0.66); sleeves(white, 0.6);
+      const kilt = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.95, 0.65, 24), new THREE.MeshStandardMaterial({ map: tart, roughness: 1 })); kilt.position.y = 0.7; rig.add(kilt);
+      const sporran = new THREE.Mesh(sph(0.15), mat('#5a3b22')); sporran.position.set(0, 0.85, 0.88); rig.add(sporran);
+      for (const l of [legL, legR]) { const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.2, 0.35, 10), mat('#f2eee6')); sock.position.y = -0.4; l.add(sock); }
+      shoes(dark);
+    } break;
+    case 'oslo': { // knitted Norwegian jumper and jeans
+      const knit = canvasTex((g) => { g.fillStyle = '#1d3557'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#f1faee'; for (let y = 6; y < 64; y += 20) for (let x = 0; x < 64; x += 8) { g.beginPath(); g.moveTo(x + 4, y); g.lineTo(x + 8, y + 4); g.lineTo(x + 4, y + 8); g.lineTo(x, y + 4); g.fill(); } g.fillRect(0, 17, 64, 2); g.fillRect(0, 37, 64, 2); });
+      const k = new THREE.MeshStandardMaterial({ map: knit, roughness: 1 }); torso(k, 0.75); sleeves(k, 0.75); pants(mat('#3d5a80')); shoes(mat('#5a3b22'));
+    } break;
+    case 'bergen': { const y = mat('#f6c90e', { roughness: 0.3 }); torso(y, 0.82); sleeves(y, 0.75); pants(mat('#2b2b2b')); for (const l of [legL, legR]) { const b = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.4, 12), mat('#1d3557')); b.position.y = -0.45; l.add(b); } shoes(mat('#1d3557')); } break;
+    case 'newyork': { // I ❤ NY t-shirt
+      const tee = canvasTex((g) => { g.fillStyle = '#ffffff'; g.fillRect(0, 0, 64, 64); g.fillStyle = '#111'; g.font = 'bold 13px sans-serif'; g.fillText('I', 14, 38); g.fillStyle = '#d62828'; g.fillText('♥', 22, 38); g.fillStyle = '#111'; g.fillText('NY', 36, 38); });
+      tee.offset.x = 0.62; torso(new THREE.MeshStandardMaterial({ map: tee, roughness: 0.9 }), 0.66); sleeves(white, 0.3); pants(mat('#3d5a80')); shoes(white);
+    } break;
+    case 'honolulu': { // aloha shirt, shorts and a flower lei
+      const aloha = new THREE.MeshStandardMaterial({ map: floral('#e63946', ['#ffffff', '#ffd23f', '#2a9d8f']), roughness: 0.8 }); torso(aloha, 0.66); sleeves(aloha, 0.3);
+      shorts(mat('#e9c46a')); shoes(mat('#2a9d8f'), true); thongStrap(mat('#2a9d8f'));
+      for (let i = 0; i < 16; i++) { const a = i / 16 * PI * 2, f = new THREE.Mesh(sph(0.08, 8, 6), mat(['#ff6fa8', '#ffd23f', '#ffffff', '#f77f00'][i % 4])); f.position.set(Math.cos(a) * 0.45, 2.05 - Math.max(0, Math.sin(a)) * 0.15, Math.sin(a) * 0.45 + 0.05); rig.add(f); }
+    } break;
+    case 'rio': { const j = new THREE.MeshStandardMaterial({ map: stripes('#ffdf00', '#009c3b', 10), roughness: 0.6 }); torso(j, 0.66); sleeves(mat('#009c3b'), 0.3); shorts(mat('#002776')); shoes(white); } break;
+    case 'saopaulo': { const h = mat('#6c757d', { roughness: 1 }); torso(h, 0.8); sleeves(h, 0.75); pants(mat('#3d5a80')); shoes(mat('#e63946')); } break;
     case 'venice': {
       const shirt = new THREE.MeshStandardMaterial({ map: stripes('#ffffff', '#c1121f', 6), roughness: 0.8 }); torso(shirt, 0.66); sleeves(shirt, 0.3);
       pants(mat('#111111'));

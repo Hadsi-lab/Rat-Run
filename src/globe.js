@@ -79,7 +79,7 @@ export class Globe {
       b.innerHTML = `${open ? (isKey ? '🔑 ' : '') : '🔒 '}${mk.L.city}`;
       b.disabled = !open;
       b.addEventListener('click', (e) => { e.stopPropagation(); if (open) this.onPick(mk.i); });
-      this.labelsEl.appendChild(b); mk.el = b;
+      this.labelsEl.appendChild(b); mk.el = b; mk.prio = isKey ? 3 : open ? 2 : 1;
       if (mk.m !== this.moon) mk.m.material.color.set(open ? (isKey ? '#ff3b3b' : '#ffd447') : '#8a8a8a');
     }
     // face the newest city
@@ -104,7 +104,7 @@ export class Globe {
     this.spin.rotation.y = this.rotY; this.tilt.rotation.x = this.rotX;
     this.moon.position.set(Math.cos(t * 0.2) * 3.3, 1.1, Math.sin(t * 0.2) * 3.3 - 0.5);
     this.camera.aspect = rect.width / rect.height;
-    this.camera.position.z = 7.2 / Math.min(1, this.camera.aspect * 1.4);
+    this.camera.position.z = 7.2 / Math.min(1, this.camera.aspect * 0.95); // keep the whole Earth on narrow phones
     this.camera.updateProjectionMatrix();
     this.scene.updateMatrixWorld();
     // position the labels over the markers, hide ones on the far side
@@ -114,9 +114,18 @@ export class Globe {
       mk.m.getWorldPosition(v);
       const facing = mk.m === this.moon ? v.z > -1 : v.clone().normalize().dot(camDir.copy(this.camera.position).normalize()) > 0.15;
       v.project(this.camera);
-      mk.el.style.display = facing ? '' : 'none';
-      mk.el.style.left = `${(v.x * 0.5 + 0.5) * rect.width}px`;
-      mk.el.style.top = `${(-v.y * 0.5 + 0.5) * rect.height}px`;
+      mk.vis = facing; mk.sx = (v.x * 0.5 + 0.5) * rect.width; mk.sy = (-v.y * 0.5 + 0.5) * rect.height;
+    }
+    // don't let labels pile up: the key city wins, then unlocked cities, then locked ones
+    const placed = [];
+    const order = this.markers.filter((mk) => mk.el).sort((a, b) => (b.prio || 0) - (a.prio || 0));
+    for (const mk of order) {
+      const w2 = mk.el.offsetWidth / 2 || 40, h = mk.el.offsetHeight || 20, below = mk.el.classList.contains('below');
+      const y0 = below ? mk.sy + h * 0.5 : mk.sy - h * 1.5;
+      const clash = placed.some((r) => Math.abs(r.x - mk.sx) < r.w + w2 + 2 && Math.abs(r.y - y0) < h + 1);
+      const show = mk.vis && !clash;
+      mk.el.style.display = show ? '' : 'none';
+      if (show) { placed.push({ x: mk.sx, y: y0, w: w2 }); mk.el.style.left = `${mk.sx}px`; mk.el.style.top = `${mk.sy}px`; }
     }
     renderer.render(this.scene, this.camera);
   }
