@@ -44,6 +44,17 @@ export const LANDMARKS = {
     for (let i = 0; i < 9; i++) w.cheese(cx - 8 + i * 2, cz + 4.6, { y: Y + 1.0, gold: i === 4 });
     for (let i = 0; i < 6; i++) w.cheese(cx - 9 + i * 3.5, cz - 9);
   },
+  circularquay(w, L, cx, cz, { M }) {
+    // The Rocks: old sandstone buildings and Customs House, with a plaza opening onto the water
+    for (const [x, z, bw, bd, h] of [[-6, -6, 8, 8, 9], [6, -6, 8, 8, 7]]) building(w, M, cx + x, cz + z, bw, bd, h, '#c9a87a', Y, { flat: true });
+    w.box(cx, Y, cz - 8.5, 6, 6, 3, mat('#d9c39a'));
+    w.mesh(new THREE.CircleGeometry(1, 24), mat('#f2ead2', { emissive: '#3a3320', emissiveIntensity: 0.3 }), cx, Y + 5, cz - 6.98, { cast: false });
+    cyl(w, mat('#9c968c'), cx, Y, cz + 3, 2.4, 2.6, 0.7, 24); cyl(w, mat('#2b6f8f', { roughness: 0.05 }), cx, Y + 0.7, cz + 3, 2.1, 2.1, 0.06, 24);
+    w.col(cx - 2, cx + 2, cz + 1, cz + 5, 0, Y + 0.75);
+    for (let i = 0; i < 4; i++) makeTree(w, cx - 8 + i * 5.3, cz + 8.5, 0.8, 'normal');
+    cheeseRing(w, cx, cz + 3, 1.2, 6, Y + 0.75, 1);
+    for (let i = 0; i < 6; i++) w.cheese(cx - 7.5 + i * 3, cz + 6);
+  },
   sydneytower(w, L, cx, cz, { M }) {
     building(w, M, cx, cz, 12, 12, 8, '#c9d6df');
     const st = mat('#b8bec4', { metalness: 0.5, roughness: 0.4 }), gold = mat('#d9a441', { metalness: 0.8, roughness: 0.3 });

@@ -2,7 +2,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from '../lib/BufferGeometryUtils.js';
 import { enterableBuilding } from './interior.js';
-import { resetKit, roofAddon, makeTree, vehicleModel, prop, scenery, backdrop, harbourBridge, mat as kmat } from './cities.js';
+import { resetKit, roofAddon, makeTree, vehicleModel, prop, scenery, backdrop, sydneyHarbour, mat as kmat } from './cities.js';
 import { LANDMARKS, setLandmarkMaterials } from './landmarks.js';
 
 export function mulberry32(a) { return () => { a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }; }
@@ -528,7 +528,7 @@ export function buildCity(L, idx, hasKey = true, borders = []) {
   clearCityCaches(); resetKit(); curL = L;
   const w = new World(); w.sky = L.sky; w.fog = L.fog; w.half = HALF - 0.8;
   const R = mulberry32(9001 + idx * 131);
-  const desert = L.terrain === 'desert', waterSouth = ['harbour', 'fjord', 'lagoon'].includes(L.terrain);
+  const desert = L.terrain === 'desert', waterSouth = ['harbour', 'fjord', 'lagoon', 'sydneyharbour'].includes(L.terrain);
   const M = {
     asphalt: new THREE.MeshStandardMaterial({ map: asphaltTex(L.ground), roughness: 0.95 }), walk: new THREE.MeshStandardMaterial({ map: paverTex(L.walk), roughness: 0.9 }),
     grass: new THREE.MeshStandardMaterial({ map: grassTex(), roughness: 1 }), line: std('#f2f2ee', { roughness: 0.6 }),
@@ -564,9 +564,10 @@ export function buildCity(L, idx, hasKey = true, borders = []) {
     }
   }
   // scenery: beaches, harbours, fjords, desert, mountains...
-  const south = scenery(w, L, { HALF, T });
+  let south;
+  if (L.terrain === 'sydneyharbour') { const h = sydneyHarbour(w, L, { HALF, T }); south = h.south; w.water = h.water; w.bridge = h.bridge; }
+  else south = scenery(w, L, { HALF, T });
   const north = backdrop(w, L, { HALF });
-  if (L.terrain === 'harbour') harbourBridge(w, HALF);
   // skyline beyond the edge of the map (not where there is water, sand or mountains)
   const skyMats = L.buildings.map((c) => new THREE.MeshStandardMaterial({ map: facadeTexture(c, 9, 30, curStyles[0], false), roughness: 0.9 }));
   for (let side = 0; side < 4; side++) {
@@ -578,7 +579,7 @@ export function buildCity(L, idx, hasKey = true, borders = []) {
     }
   }
   // invisible walls at the edge (a beach lets you walk further south)
-  const E = HALF + 40;
+  const E = Math.max(HALF + 40, south + 10);
   w.col(-HALF - 5, -HALF, -E, E, 0, 999); w.col(HALF, HALF + 5, -E, E, 0, 999);
   w.col(-E, E, -HALF - 5, -HALF, 0, 999); w.col(-E, E, south, south + 5, 0, 999);
   w.south = south;
@@ -647,8 +648,9 @@ export function buildCity(L, idx, hasKey = true, borders = []) {
     const v = vehicleModel(vk[(k * 2 + (axis === 'z' ? 1 : 0)) % vk.length], L);
     v.g.rotation.y = axis === 'x' ? (dir > 0 ? PI / 2 : -PI / 2) : (dir > 0 ? 0 : PI);
     w.group.add(v.g);
-    const max = axis === 'z' && south > HALF ? HALF - v.hl : HALF + 25;   // roads end at the beach
-    w.traffic.push({ axis, lane, dir, t: -HALF + Math.random() * T, speed: 8 + Math.random() * 3, mesh: v.g, hl: v.hl, hw: v.hw, min: -HALF - 25, max });
+    const onBridge = axis === 'z' && w.bridge && Math.abs(streetC(k) - w.bridge.x) < 1;
+    const max = onBridge ? w.bridge.end : axis === 'z' && (south > HALF || waterSouth) ? HALF - v.hl : HALF + 25;   // roads end at the beach or the water
+    w.traffic.push({ axis, lane, dir, t: -HALF + Math.random() * T, speed: 8 + Math.random() * 3, mesh: v.g, hl: v.hl, hw: v.hw, min: -HALF - 25, max, yAt: onBridge ? w.bridge.deckY : null });
   }
   // footpath loops around every block for people
   w.walkLoops = [];
@@ -692,7 +694,7 @@ function addBorder(w, side, open, name, to) {
     const sm = new THREE.MeshBasicMaterial({ map: borderSign(''), transparent: true, side: THREE.DoubleSide });
     const sg = new THREE.Mesh(new THREE.PlaneGeometry(3.6, 0.9), sm); sg.position.set(x - sx * 0.4, 1.9, streetC(k)); sg.rotation.y = -sx * PI / 2; w.group.add(sg); signs.push(sg);
   }
-  const col = { minX: sx > 0 ? HALF - 1.4 : -HALF, maxX: sx > 0 ? HALF : -HALF + 1.4, minZ: -HALF - 40, maxZ: HALF + 40, bottom: 0, top: 999 };
+  const col = { minX: sx > 0 ? HALF - 1.4 : -HALF, maxX: sx > 0 ? HALF : -HALF + 1.4, minZ: -HALF - 40, maxZ: HALF + 150, bottom: 0, top: 999 };
   const b = { side, to, name, wall, mat, signs, col, open: false, fade: 0 };
   b.setOpen = (o, animate) => {
     b.open = o;

@@ -68,7 +68,7 @@ const C = (o) => ({ hmin: 7, hmax: 14, roofs: 'flat', trees: 'normal', vehicles:
 export const LEVELS = [
   C({ id: 'sydney', country: 'Australia', flag: '🇦🇺', city: 'Sydney', lat: -33.87, lon: 151.21, strategy: 'roof', keyH: 6, chef: 'sydney', driveLeft: true,
     sky: '#8fd3ff', fog: '#cdeeff', ground: '#5c6066', walk: '#e2d3b5', roof: '#6b7c8c', buildings: ['#e8d2a6', '#f4efe6', '#9ec9e2', '#d8b98a', '#c9d6df'], hmin: 8, hmax: 26,
-    styles: ['modern', 'modern', 'stone', 'plaster'], trees: 'normal', streetTrees: true, vehicles: ['car', 'car', 'citybus'], props: ['bin', 'bike'], terrain: 'harbour', landmarks: ['opera', 'sydneytower'] }),
+    styles: ['modern', 'modern', 'stone', 'plaster'], trees: 'normal', streetTrees: true, vehicles: ['car', 'car', 'citybus'], props: ['bin', 'bike'], terrain: 'sydneyharbour', landmarks: ['circularquay', 'sydneytower'] }),
   C({ id: 'melbourne', country: 'Australia', flag: '🇦🇺', city: 'Melbourne', lat: -37.81, lon: 144.96, strategy: 'maze', chef: 'melbourne', driveLeft: true,
     sky: '#b7cde0', fog: '#dde7f0', ground: '#55595e', walk: '#c9c4bc', roof: '#4a4f57', buildings: ['#9a8f86', '#b5543c', '#d8cfc4', '#6f7c87', '#c58b5a'], hmin: 7, hmax: 24,
     styles: ['brick', 'stone', 'modern'], streetTrees: true, vehicles: ['car', 'tram', 'tram'], props: ['bike', 'cafetables'], landmarks: ['clock', 'eureka'] }),

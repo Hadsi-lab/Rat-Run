@@ -414,16 +414,131 @@ export function backdrop(w, L, ctx) {
   return false;
 }
 
-// Sydney Harbour Bridge across the water to the south
-export function harbourBridge(w, HALF) {
-  const steel = mat('#7d8a8c', { roughness: 0.6, metalness: 0.5 }), stone = mat('#c9b48c');
-  const z = HALF + 70, span = 150, x0 = -40;
-  for (const s of [-1, 1]) { w.box(x0 + s * span / 2, 0, z, 10, 22, 12, stone, { collide: false }); }
-  w.box(x0, 12, z, span + 10, 1.2, 10, steel, { collide: false });
-  for (let i = 0; i <= 30; i++) {
-    const t = i / 30, ax = x0 - span / 2 + t * span, ay = 12 + Math.sin(t * PI) * 38;
-    for (const zz of [-4, 4]) w.mesh(new THREE.BoxGeometry(span / 30 + 0.6, 1.4, 1.2), steel, ax, ay, z + zz, { rz: Math.cos(t * PI) * 0.9, cast: false });
-    if (i % 2 === 0) for (const zz of [-4, 4]) w.mesh(new THREE.CylinderGeometry(0.25, 0.25, ay - 12, 6), steel, ax, 12 + (ay - 12) / 2, z + zz, { cast: false });
+// ================= Sydney Harbour =================
+// The city's south edge becomes the waterfront (Circular Quay / The Rocks). The Opera House sits out on
+// Bennelong Point, and the Harbour Bridge carries a road (and you!) over the water to North Sydney.
+export function sydneyHarbour(w, L, { HALF, T }) {
+  const Y = CURB;
+  const PROM = HALF + 14, NORTH = HALF + 74, END = HALF + 112;           // waterfront, far shore, far edge
+  const BX = -48, DECK = 4.2;                                              // bridge on the x = -48 road
+  const OX = 42, OW = 24, OTIP = HALF + 42;                                // Bennelong Point
+  const pave = texMat('sydpave', 128, 128, (g) => { g.fillStyle = '#d9c9a8'; g.fillRect(0, 0, 128, 128); g.strokeStyle = 'rgba(0,0,0,0.18)'; for (let i = 0; i <= 128; i += 32) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 128); g.moveTo(0, i); g.lineTo(128, i); g.stroke(); } }, { roughness: 0.9 }, [30, 4]);
+  const sandstone = mat('#c9a87a', { roughness: 0.9 }), granite = mat('#b8ad9c', { roughness: 1 });
+  const steel = mat('#7f8c8d', { roughness: 0.55, metalness: 0.5 }), rail = mat('#55606a', { metalness: 0.4 });
+  const sea = km('sea', () => new THREE.MeshPhysicalMaterial({ color: '#1f7fa8', roughness: 0.08, metalness: 0.1, clearcoat: 1, transparent: true, opacity: 0.92 }));
+
+  // --- land: the waterfront promenade, Bennelong Point and North Sydney ---
+  w.box(0, 0, (HALF + PROM) / 2, T, Y, PROM - HALF, pave, { cast: false });
+  w.box(OX, 0, (PROM + OTIP) / 2, OW, Y, OTIP - PROM, pave, { cast: false });
+  w.box(0, 0, (NORTH + END) / 2, T, Y, END - NORTH, pave, { cast: false });
+  for (const [z0, z1, x0, x1] of [[PROM, PROM, -HALF, HALF], [NORTH, NORTH, -HALF, HALF]]) w.box((x0 + x1) / 2, 0, z0, x1 - x0, 0.6, 0.4, sandstone, { collide: false }); // sea walls
+  for (let x = -HALF + 4; x < HALF; x += 4) w.mesh(new THREE.CylinderGeometry(0.06, 0.06, 1, 6), rail, x, Y + 0.5, PROM - 0.3);
+  w.box(0, Y + 1, PROM - 0.3, T, 0.06, 0.06, rail, { collide: false });
+  // water fills the harbour between the shores
+  const water = w.mesh(new THREE.PlaneGeometry(T + 200, NORTH - PROM), sea, 0, 0.03, (PROM + NORTH) / 2, { rx: -PI / 2, cast: false }); water.userData.noMerge = true;
+  w.anim.push((t) => { water.position.y = 0.03 + Math.sin(t * 0.8) * 0.02; });
+  const far = w.mesh(new THREE.PlaneGeometry(T + 600, 400), sea, 0, 0.02, END + 200, { rx: -PI / 2, cast: false }); far.userData.noMerge = true;
+  const waterZones = [
+    { minX: -HALF - 40, maxX: OX - OW / 2, minZ: PROM, maxZ: NORTH },
+    { minX: OX + OW / 2, maxX: HALF + 40, minZ: PROM, maxZ: NORTH },
+    { minX: OX - OW / 2, maxX: OX + OW / 2, minZ: OTIP, maxZ: NORTH },
+  ];
+
+  // --- Circular Quay: ferry wharves with ferries tied up ---
+  for (const x of [-12, 0, 12]) {
+    w.box(x, 0, PROM + 6, 4, 0.5, 12, mat('#8b6b4a'), {});
+    w.box(x, 0.5, PROM + 2, 3.6, 2.6, 2.4, mat('#e8e2d6'), {});
+    w.mesh(gableGeo(4.2, 3, 1.2), mat('#3f7a5a'), x, 3.1, PROM + 2);
+    w.cheese(x, PROM + 9, { y: 0.5, gold: x === 0 });
+    const ferry = new THREE.Group(); ferry.position.set(x + 4.2, 0, PROM + 8); w.group.add(ferry);
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(3, 1.2, 9), mat('#2f6b3a')); hull.position.y = 0.4; ferry.add(hull);
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.6, 6.5), mat('#f2d05a')); deck.position.y = 1.8; ferry.add(deck);
+    const top = new THREE.Mesh(new THREE.BoxGeometry(2.9, 0.2, 7), mat('#2f6b3a')); top.position.y = 2.7; ferry.add(top);
+    w.anim.push((t) => { ferry.position.y = Math.sin(t * 1.1 + x) * 0.08; });
   }
-  for (const s of [-1, 1]) w.box(x0 + s * span / 2, 22, z, 8, 8, 10, stone, { collide: false });
+
+  // --- the Opera House on Bennelong Point, facing out over the harbour ---
+  const podTop = Y + 1.6, pz0 = PROM + 6, pz1 = OTIP - 2;
+  w.box(OX, Y, (pz0 + pz1) / 2, OW - 3, podTop - Y, pz1 - pz0, sandstone);
+  for (let i = 0; i < 5; i++) w.box(OX, Y, pz0 - 0.5 - i * 0.7, 14, (podTop - Y) * (5 - i) / 5.2, 0.7, sandstone); // the big steps up from the city
+  const tile = texMat('operatile', 64, 64, (g) => { g.fillStyle = '#f6f4ee'; g.fillRect(0, 0, 64, 64); g.strokeStyle = 'rgba(120,120,110,0.25)'; for (let i = 0; i < 64; i += 8) { g.beginPath(); g.moveTo(i, 0); g.lineTo(i, 64); g.moveTo(0, i); g.lineTo(64, i); g.stroke(); } }, { side: THREE.DoubleSide, roughness: 0.3 });
+  const glass = mat('#5f7f8f', { roughness: 0.1, metalness: 0.4 });
+  // a sail: a slice of a sphere, wide at the base and curving up to a point (dir: +1 opens to the harbour, -1 back to the city)
+  const sail = (x, z, r, dir, lean = 0.32) => {
+    const g = new THREE.Group(); g.position.set(x, podTop, z); w.static.add(g);
+    const s = new THREE.Mesh(new THREE.SphereGeometry(r, 26, 14, dir > 0 ? PI / 2 - 0.48 : -PI / 2 - 0.48, 0.96, 0, PI / 2), tile);
+    s.scale.set(0.9, 1.75, 1.15); s.rotation.x = dir * lean; s.castShadow = true; g.add(s);
+  };
+  for (const hx of [OX - 4.5, OX + 4.5]) { // two halls side by side, sails getting bigger towards the water
+    const base = hx < OX ? 0 : 1.2;
+    [[pz0 + 4 + base, 3.8], [pz0 + 8 + base, 5.0], [pz0 + 12.5 + base, 6.4]].forEach(([z, r]) => { sail(hx, z, r, 1); sail(hx, z - 1.2, r * 0.7, -1); });
+    w.box(hx, podTop, pz0 + 16 + base, 6, 3.5, 0.3, glass, { collide: false }); // glass wall facing the harbour
+  }
+  sail(OX + 9, pz0 + 2, 2.6, 1); sail(OX + 9, pz0 + 1.2, 2, -1);           // the little restaurant sails
+  w.col(OX - 8, OX + 8, pz0 + 2, pz0 + 17.5, podTop, podTop + 8);
+  for (let i = 0; i < 8; i++) w.cheese(OX - 9 + (i % 2) * 18, pz0 + 2 + Math.floor(i / 2) * 4, { y: podTop, gold: i === 7 });
+  for (let i = 0; i < 5; i++) w.cheese(OX - 6 + i * 3, OTIP - 1, { y: Y });
+
+  // --- the Sydney Harbour Bridge ---
+  const deckY = (z) => z < HALF + 1 ? 0 : z < PROM ? Y + (DECK - Y) * (z - HALF - 1) / (PROM - HALF - 1) : z <= NORTH ? DECK : z < NORTH + 13 ? DECK - (DECK - Y) * (z - NORTH) / 13 : 0;
+  // ramps (small steps, so you can just run up them)
+  for (let z = HALF + 1; z < PROM; z += 0.9) { const top = deckY(z + 0.9); w.box(BX, 0, z + 0.45, 11, top, 0.9, mat('#6b6b6b'), { cast: false }); }
+  for (let z = NORTH; z < NORTH + 13; z += 0.9) { const top = deckY(z); w.box(BX, 0, z + 0.45, 11, top, 0.9, mat('#6b6b6b'), { cast: false }); }
+  // road deck with footpaths and railings
+  w.box(BX, DECK - 0.6, (PROM + NORTH) / 2, 11, 0.6, NORTH - PROM, mat('#5a5a5a'));
+  for (const s of [-1, 1]) { w.box(BX + s * 5.5, DECK, (PROM + NORTH) / 2, 0.15, 1.0, NORTH - PROM, rail); }
+  for (let z = PROM + 2; z < NORTH; z += 3) w.box(BX, DECK - 0.01, z, 0.15, 0.02, 1.5, mat('#f2f2ee'), { collide: false, cast: false });
+  // stone pylons at both ends
+  for (const z of [PROM - 1, NORTH + 1]) for (const s of [-1, 1]) {
+    w.box(BX + s * 8.5, 0, z, 5, 26, 6, granite, { collide: true });
+    w.box(BX + s * 8.5, 26, z, 5.6, 1, 6.6, granite, { collide: false });
+  }
+  // the coat-hanger arch with hangers down to the deck (the left chord is climbable!)
+  // the arch's top surface; the left side is a walkway you can climb like the real Bridge Climb
+  const span = NORTH - PROM, rise = 18, arch = (z) => DECK + Math.sin(PI * (z - PROM) / span) * rise;
+  const segs = 70;
+  for (let i = 0; i < segs; i++) {
+    const z0 = PROM + (i / segs) * span, z1 = PROM + ((i + 1) / segs) * span, y0 = arch(z0), y1 = arch(z1);
+    for (const s of [-1, 1]) {
+      const x = BX + s * 4.6, len = Math.hypot(z1 - z0, y1 - y0);
+      w.mesh(new THREE.BoxGeometry(1.1, 1.3, len + 0.1), steel, x, (y0 + y1) / 2 - 0.65, (z0 + z1) / 2, { rx: -Math.atan2(y1 - y0, z1 - z0) });
+      if (i % 4 === 0 && i) w.mesh(new THREE.CylinderGeometry(0.12, 0.12, (y0 + y1) / 2 - DECK, 6), steel, x, DECK + ((y0 + y1) / 2 - DECK) / 2, (z0 + z1) / 2);
+    }
+    if (i % 5 === 0 && i > 3 && i < segs - 3) w.box(BX, (y0 + y1) / 2 - 0.4, (z0 + z1) / 2, 9.2, 0.25, 0.25, steel, { collide: false }); // cross braces
+  }
+  // small steps along the left arch, each low enough to walk up
+  const steps = 160;
+  for (let i = 0; i < steps; i++) {
+    const z0 = PROM + (i / steps) * span, z1 = PROM + ((i + 1) / steps) * span, top = Math.max(arch(z0), arch(z1));
+    w.col(BX - 4.6 - 0.6, BX - 4.6 + 0.6, z0, z1, top - 0.7, top);
+  }
+  // flags flying on the very top, and gold cheese for climbers
+  const topY = arch(PROM + span / 2);
+  w.mesh(new THREE.CylinderGeometry(0.05, 0.05, 3, 6), rail, BX - 4.6, topY + 2, PROM + span / 2);
+  w.box(BX - 4.6 + 0.6, topY + 2.6, PROM + span / 2, 1.2, 0.7, 0.05, mat('#1d3f8a'), { collide: false });
+  for (const k of [0.35, 0.5, 0.65]) w.cheese(BX - 4.6, PROM + span * k, { y: arch(PROM + span * k) + 0.7, gold: true });
+  for (let i = 0; i < 6; i++) w.cheese(BX + (i % 2 ? 2.5 : -2.5), PROM + 6 + i * 9, { y: DECK });
+
+  // --- North Sydney: towers, trees and a smiling fun-park entrance ---
+  const towerCols = ['#9ec9e2', '#c9d6df', '#e8d2a6', '#8fa8bf'];
+  for (let i = 0; i < 9; i++) {
+    const x = -HALF + 14 + i * 19, z = NORTH + 24 + (i % 2) * 6, h = 10 + ((i * 7) % 5) * 5;
+    if (Math.abs(x - BX) < 10 || Math.abs(x - 10) < 9) continue;
+    w.box(x, Y, z, 9, h, 9, mat(towerCols[i % 4], { metalness: 0.3, roughness: 0.4 }), { block: true });
+  }
+  for (let x = -HALF + 6; x < HALF; x += 12) if (Math.abs(x - BX) > 8) makeTree(w, x, NORTH + 15, 0.9, 'normal');
+  // fun park face and a little Ferris wheel
+  const face = texMat('lunaface', 128, 128, (g) => { g.fillStyle = '#ffd23f'; g.beginPath(); g.arc(64, 64, 62, 0, 7); g.fill(); g.fillStyle = '#111'; g.beginPath(); g.arc(42, 48, 9, 0, 7); g.arc(86, 48, 9, 0, 7); g.fill(); g.fillStyle = '#c1121f'; g.beginPath(); g.arc(64, 70, 38, 0.1, PI - 0.1); g.fill(); g.fillStyle = '#fff'; g.fillRect(36, 70, 56, 10); }, { side: THREE.DoubleSide, emissive: '#3a2a00', emissiveIntensity: 0.3 });
+  for (const s of [-1, 1]) w.box(10 + s * 4, Y, NORTH + 8, 1.5, 9, 1.5, mat('#f2f0ea'));
+  w.mesh(new THREE.CircleGeometry(4.5, 32), face, 10, Y + 9.5, NORTH + 7.2, { ry: PI });
+  const wheel = new THREE.Group(); wheel.position.set(22, 9, NORTH + 20); w.group.add(wheel);
+  const rim = new THREE.Mesh(new THREE.TorusGeometry(7, 0.15, 8, 48), mat('#e63946')); wheel.add(rim);
+  for (let i = 0; i < 12; i++) { const a = i / 12 * PI * 2; const c = new THREE.Mesh(new THREE.BoxGeometry(1, 1, 1), mat(['#ffd23f', '#2a9d8f', '#e63946'][i % 3])); c.position.set(Math.cos(a) * 7, Math.sin(a) * 7, 0); wheel.add(c); }
+  w.anim.push((t) => { wheel.rotation.z = t * 0.2; });
+  for (const s of [-1, 1]) { const leg = w.mesh(new THREE.CylinderGeometry(0.2, 0.25, 10, 6), mat('#f2f0ea'), 22 + s * 2.4, Y + 4.8, NORTH + 20); leg.rotation.z = s * 0.22; }
+  for (let i = 0; i < 14; i++) w.cheese(-HALF + 8 + i * 12, NORTH + 10 + (i % 3) * 3, { gold: i === 9 });
+  // far-shore skyline so North Sydney feels like a real place
+  for (let x = -HALF - 20; x < HALF + 20; x += 11) { const h = 14 + ((x * 13) % 7 + 7) * 3; w.box(x, 0, END + 8 + ((x * 7) % 5 + 5), 8, h, 8, mat(towerCols[Math.abs(Math.round(x)) % 4]), { collide: false, cast: false }); }
+
+  return { south: END - 1, water: waterZones, bridge: { x: BX, deckY, end: END - 2 } };
 }

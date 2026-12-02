@@ -6,7 +6,7 @@ A trip around the world, two cities per country, joined by a glowing border:
 
 | Country | Cities | Famous places |
 |---|---|---|
-| Australia | Sydney → Melbourne | Opera House, Harbour Bridge, Sydney Tower · Flinders St clock, Eureka Tower, trams |
+| Australia | Sydney → Melbourne | Opera House on the water, Harbour Bridge you can walk across (or climb!) to North Sydney, Circular Quay ferries, Sydney Tower · Flinders St clock, Eureka Tower, trams |
 | Japan | Tokyo → Kyoto | Tokyo Tower, Shibuya crossing · pagoda & torii gates, Golden Pavilion, cherry blossoms |
 | China | Beijing → Shanghai | Forbidden City, Temple of Heaven, Great Wall · Oriental Pearl Tower, Shanghai Tower, the Bund |
 | India | Delhi → Agra | India Gate, Red Fort, Lotus Temple · Taj Mahal, Agra Fort |

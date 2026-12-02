@@ -260,6 +260,15 @@ export class Game {
     else if (p.y - ground > 0.05) this.onGround = false;
     if (this.onGround && !thrust) this.fuel = Math.min(1, this.fuel + dt * 0.5);
 
+    // fell in the harbour? splash back to the nearest shore
+    if (w.water && p.y < 0.4) for (const zn of w.water) {
+      if (p.x > zn.minX && p.x < zn.maxX && p.z > zn.minZ && p.z < zn.maxZ) {
+        p.z = p.z - zn.minZ < zn.maxZ - p.z ? zn.minZ - 1.4 : zn.maxZ + 1.4; p.y = 0.2; this.vy = 0;
+        this.stun = 0.6; this.inv = 1; audio.squish?.(); this.hooks.toast('💦 Splash! Rats can swim, but not that far. Back to shore!');
+        break;
+      }
+    }
+
     // rat model
     const r = this.rat;
     r.root.position.copy(p); r.root.rotation.y = this.facing;
@@ -316,8 +325,8 @@ export class Game {
       c.t += c.dir * c.speed * dt;
       if (c.t > c.max) c.t = c.min; if (c.t < c.min) c.t = c.max;
       const cx = c.axis === 'x' ? c.t : c.lane, cz = c.axis === 'x' ? c.lane : c.t;
-      c.mesh.position.set(cx, 0, cz);
-      if (this.inv <= 0 && !this.done && p.y < 1.2) {
+      const cy = c.yAt ? c.yAt(c.t) : 0; c.mesh.position.set(cx, cy, cz);
+      if (this.inv <= 0 && !this.done && p.y > cy - 0.5 && p.y < cy + 1.2) {
         const along = c.axis === 'x' ? p.x - cx : p.z - cz, across = c.axis === 'x' ? p.z - cz : p.x - cx;
         if (Math.abs(along) < c.hl + 0.1 && Math.abs(across) < c.hw + 0.1) {
           const side = Math.sign(across) || 1, push = 9;
