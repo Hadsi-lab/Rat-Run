@@ -1,6 +1,6 @@
 // Lets Rat Run install like an app and keep working offline.
 // Bump VERSION whenever the game changes so phones pick up the new files.
-const VERSION = 'ratrun-v3';
+const VERSION = 'ratrun-v4';
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
   'lib/three.module.js', 'lib/BufferGeometryUtils.js',

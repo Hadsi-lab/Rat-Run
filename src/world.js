@@ -164,6 +164,8 @@ class World {
     this.group = new THREE.Group();
     this.static = new THREE.Group(); this.group.add(this.static);
     this.colliders = []; this.blockers = []; this.cheeses = []; this.key = null; this.anim = []; this.interiors = [];
+    // keep the space in front of every door and rat hole clear
+    this.nearDoor = (x, z, r = 3) => this.interiors.some((b) => [b.door && [b.door.outX, b.door.outZ, b.door.inX, b.door.inZ], b.hole && [b.hole.outX, b.hole.outZ]].some((d) => d && (Math.hypot(x - d[0], z - d[1]) < r || (d.length > 2 && Math.hypot(x - (d[0] + d[2]) / 2, z - (d[1] + d[3]) / 2) < r))));
     this.gravity = 1; this.spawn = new THREE.Vector3(); this.spawnYaw = 0;
   }
   col(minX, maxX, minZ, maxZ, bottom, top) { this.colliders.push({ minX, maxX, minZ, maxZ, bottom, top }); }
@@ -319,10 +321,9 @@ function buildingBlock(w, L, M, cx, cz, br, itype = null) {
   if (br() < 0.65) {
     const side = br() < 0.5 ? -1 : 1; const n = 1 + Math.floor(br() * 3);
     const x = cx + (br() - 0.5) * 14, z = cz + side * 10;
-    const top = crateStack(w, M, x, z, n);
-    w.cheese(x, z, { y: top, gold: n >= 2 });
+    if (!w.nearDoor(x, z, 3.5)) { const top = crateStack(w, M, x, z, n); w.cheese(x, z, { y: top, gold: n >= 2 }); }
   }
-  if (br() < 0.5) { const x = cx + (br() - 0.5) * 16, z = cz + (br() < 0.5 ? -10.2 : 10.2); w.mesh(new THREE.CylinderGeometry(0.35, 0.3, 0.9, 12), M.bin, x, CURB + 0.45, z); w.col(x - 0.35, x + 0.35, z - 0.35, z + 0.35, 0, CURB + 0.9); }
+  if (br() < 0.5) { const x = cx + (br() - 0.5) * 16, z = cz + (br() < 0.5 ? -10.2 : 10.2); if (!w.nearDoor(x, z)) w.mesh(new THREE.CylinderGeometry(0.35, 0.3, 0.9, 12), M.bin, x, CURB + 0.45, z); if (!w.nearDoor(x, z)) w.col(x - 0.35, x + 0.35, z - 0.35, z + 0.35, 0, CURB + 0.9); }
 }
 
 // trees along the footpath and local street details (phone boxes, hydrants, stalls...)
@@ -330,13 +331,13 @@ function streetLife(w, L, cx, cz, br) {
   const edges = [[0, -1], [0, 1], [-1, 0], [1, 0]];
   if (L.streetTrees) for (const [ex, ez] of edges.slice(0, 2 + Math.floor(br() * 3))) for (let t = -6; t <= 6; t += 6) {
     const x = cx + (ex ? ex * 10.4 : t), z = cz + (ez ? ez * 10.4 : t);
-    if (!w.solid(x, z, 0.9)) tree(w, null, x, z, 0.75 + br() * 0.25);
+    if (!w.solid(x, z, 0.9) && !w.nearDoor(x, z)) tree(w, null, x, z, 0.75 + br() * 0.25);
   }
   const n = L.props.length ? 1 + Math.floor(br() * 2) : 0;
   for (let i = 0; i < n; i++) {
     const [ex, ez] = edges[Math.floor(br() * 4)], t = (br() - 0.5) * 12;
     const x = cx + (ex ? ex * 10.0 : t), z = cz + (ez ? ez * 10.0 : t);
-    if (!w.solid(x, z, 1.2)) prop(w, L.props[Math.floor(br() * L.props.length)], x, z, Math.atan2(ex, ez));
+    if (!w.solid(x, z, 1.2) && !w.nearDoor(x, z, 3.5)) prop(w, L.props[Math.floor(br() * L.props.length)], x, z, Math.atan2(ex, ez));
   }
 }
 
@@ -595,7 +596,8 @@ export function buildCity(L, idx, hasKey = true, borders = []) {
   const parks = [];
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) parks.push(R() < (desert ? 0.3 : 0.2));
   // pick ~5 normal building blocks to have a place you can go inside
-  const inside = {}, kinds = ['kitchen', 'shop', 'house', Math.random() < 0.5 ? 'cafe' : 'bakery', ['kitchen', 'shop', 'house', 'cafe', 'bakery'][Math.floor(Math.random() * 5)]];
+  // about 11 places per city you can go inside (every normal block that isn't a park, landmark or the key spot)
+  const inside = {}, kinds = ['kitchen', 'shop', 'house', 'cafe', 'bakery', 'house', 'shop', 'kitchen', 'cafe', 'house', 'bakery'];
   const spots = [];
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (!parks[i * N + j] && !lm[i * N + j] && !(hasKey && i === ki && j === kj)) spots.push(i * N + j);
   spots.sort(() => Math.random() - 0.5).slice(0, kinds.length).forEach((b, n) => { inside[b] = kinds[n]; });
@@ -617,7 +619,7 @@ export function buildCity(L, idx, hasKey = true, borders = []) {
     for (let i = 0; i < n; i++) {
       const t = -HALF + 6 + R() * (T - 12), off = (R() < 0.5 ? -1 : 1) * 3.75;
       const x = alongX ? t : streetC(k) + off, z = alongX ? streetC(k) + off : t;
-      if (z > south - 4 || Math.hypot(x - spawn.x, z - spawn.z) < 9 || w.solid(x, z, 1.5) || Math.abs(((t + HALF - S / 2) % (B + S) + (B + S)) % (B + S)) < 6 || Math.abs(((t + HALF - S / 2) % (B + S) + (B + S)) % (B + S)) > B + S - 6) continue;
+      if (z > south - 4 || w.nearDoor(x, z, 5) || Math.hypot(x - spawn.x, z - spawn.z) < 9 || w.solid(x, z, 1.5) || Math.abs(((t + HALF - S / 2) % (B + S) + (B + S)) % (B + S)) < 6 || Math.abs(((t + HALF - S / 2) % (B + S) + (B + S)) % (B + S)) > B + S - 6) continue;
       const v = vehicleModel(parkKinds.length ? parkKinds[Math.floor(R() * parkKinds.length)] : 'car', L);
       v.g.position.set(x, 0, z); v.g.rotation.y = alongX ? PI / 2 : 0; w.static.add(v.g);
       const [bw, bd] = alongX ? [v.hl * 2, v.hw * 2] : [v.hw * 2, v.hl * 2];
