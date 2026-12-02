@@ -60,7 +60,8 @@ It then opens full screen from its own icon and works offline once it has loaded
 - **Cheese** is everywhere. Run into it to collect it (coin sound!). Gold cheese is worth 5.
 - **Borders:** the two cities in each country are joined by a glowing see-through border. Find the key and it fades away; walk through to reach the next city, or walk back any time. Unlocked cities can also be visited from the Map.
 - **Keys** are only in your newest city. They're hidden: on a rooftop you climb with crates, in the middle of a hedge maze, or behind a tiny rat hole. The hiding spot moves every time you play a city.
-- **Shop:** spend cheese on gear: skateboard, spring shoes, cheese bait, cheese magnet, key sniffer, jetpack. Pick which one is on your ITEM button in **Items**.
+- **Other rats** live in every city: some scurry about, some just chill, many dressed up. Bump into one to say hi.
+- **Shop:** tap Shop (or walk up to the market stall near the start of each city) to visit the shopkeeper rat, who wears local clothes in every city. Spend cheese on gear: skateboard, spring shoes, cheese bait, cheese magnet, key sniffer, jetpack. Pick which one is on your ITEM button in **Items**.
 - **Map:** swipe to spin the Earth and tap an unlocked city to teleport there.
 - **Customise:** tap your rat on the home screen. Outfits, colours, hair, size and fur designs are all free.
 - **Settings:** your name and profile picture (your own rat, other rats, cheese or the moon), music track, volume, brightness.
@@ -82,6 +83,7 @@ Progress saves automatically in the browser.
 | `src/interior.js` | Buildings you can go inside |
 | `src/cities.js` | Each city's roofs, trees, vehicles, street details and scenery |
 | `src/landmarks.js` | The famous places |
+| `src/ratfolk.js` | The other rats and the shopkeeper's outfits |
 | `src/profile.js` | Profile picture, name and background editor |
 | `src/globe.js` | The spinning Earth map |
 | `src/rat.js` | The rat model, outfits, hair and gear |

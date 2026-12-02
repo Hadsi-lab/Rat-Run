@@ -112,6 +112,10 @@ export function squish() {
   if (!ok()) return; const t = ctx.currentTime;
   tone(500, t, 0.25, { type: 'sine', vol: 0.25, slideTo: 80 }); noise(t, 0.15, 0.15, sfx, 300);
 }
+export function squeak() {
+  if (!ok()) return; const t = ctx.currentTime;
+  tone(1800, t, 0.08, { type: 'sine', vol: 0.12, slideTo: 2600 }); tone(2200, t + 0.1, 0.1, { type: 'sine', vol: 0.1, slideTo: 3000 });
+}
 export function click() { if (ok()) tone(880, ctx.currentTime, 0.05, { type: 'triangle', vol: 0.1 }); }
 export function nope() { if (ok()) tone(200, ctx.currentTime, 0.2, { type: 'sawtooth', vol: 0.08, slideTo: 120 }); }
 export function whoosh() {

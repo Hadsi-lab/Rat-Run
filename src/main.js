@@ -9,6 +9,7 @@ import { Cutscene } from './cutscene.js';
 import { Globe } from './globe.js';
 import { setupControls } from './input.js';
 import * as audio from './audio.js';
+import { GREETINGS } from './ratfolk.js';
 import { avatarURL, renderProfile, applyBackground, renderBackgroundEditor } from './profile.js';
 
 const $ = (s) => document.querySelector(s);
@@ -49,6 +50,7 @@ const game = new Game({
   onKey: (idx) => keyFound(idx),
   onCaught: (kind) => chefCaught(kind),
   onBorder: (to, side, z) => crossBorder(to, side, z),
+  onShop: () => openShopBar(),
   onHurt: (msg) => { toast(msg); updateCheese(); },
   hud: (o) => updateHud(o),
   toast: (m) => toast(m),
@@ -117,14 +119,46 @@ function renderShop() {
     const btn = owned ? `<span class="buy on">Owned ✓</span>` : `<span class="buy price ${state.cheese < g.price ? 'poor' : ''}">🧀 ${g.price}</span>`;
     return `<button class="shop-card ${owned ? 'owned' : ''}" data-id="${g.id}"><span class="ic">${g.icon}</span><b>${g.name}</b><small>${g.desc}</small>${btn}</button>`;
   }).join('');
-  document.querySelectorAll('#shop-grid .shop-card').forEach((b) => b.onclick = () => {
-    const g = GEAR.find((x) => x.id === b.dataset.id);
-    if (state.owned[g.id]) { toast('You already have this. Pick it in Items 🎒'); return; }
-    if (state.cheese >= g.price) { state.cheese -= g.price; state.owned[g.id] = true; state.item = g.id; audio.buy(); toast(`You bought the ${g.name}! It's on your ITEM button.`); }
-    else { audio.nope(); toast(`You need ${g.price - state.cheese} more cheese 🧀`); }
-    save(); refreshRat(); renderShop(); updateCheese();
-  });
+  document.querySelectorAll('#shop-grid .shop-card').forEach((b) => b.onclick = () => { buyGear(b.dataset.id); renderShop(); });
 }
+function buyGear(id) {
+  const g = GEAR.find((x) => x.id === id);
+  if (state.owned[g.id]) { state.item = g.id; save(); refreshRat(); refreshGameItem(); audio.click(); say(`Your ${g.name} is ready on the ITEM button!`); return; }
+  if (state.cheese >= g.price) { state.cheese -= g.price; state.owned[g.id] = true; state.item = g.id; audio.buy(); say(`One ${g.name}, coming up! Enjoy! ${g.icon}`); toast(`You bought the ${g.name}! It's on your ITEM button.`); }
+  else { audio.nope(); say(`Ooh, you need ${g.price - state.cheese} more cheese for that one.`); }
+  save(); refreshRat(); refreshGameItem(); updateCheese();
+  if (game.shopMode) renderShopBar();
+}
+
+// ---------- the market stall in the city ----------
+function say(text) { const s = $('#shop-speech'); if (s) s.textContent = text; }
+function renderShopBar() {
+  $('#shopbar-items').innerHTML = GEAR.map((g) => {
+    const owned = state.owned[g.id], on = state.item === g.id;
+    const btn = owned ? `<span class="buy ${on ? 'on' : ''}">${on ? 'Using ✓' : 'Use'}</span>` : `<span class="buy price ${state.cheese < g.price ? 'poor' : ''}">🧀 ${g.price}</span>`;
+    return `<button class="shop-card ${on ? 'selected' : ''}" data-id="${g.id}"><span class="ic">${g.icon}</span><b>${g.name}</b><small>${g.desc}</small>${btn}</button>`;
+  }).join('');
+  document.querySelectorAll('#shopbar-items .shop-card').forEach((b) => b.onclick = () => buyGear(b.dataset.id));
+  updateCheese();
+}
+function openShopBar() {
+  $('#hud').classList.add('shopping'); $('#shopbar').classList.remove('hidden'); $('#banner').classList.remove('show');
+  say(GREETINGS[game.level.country] || 'Welcome! Take a look!'); renderShopBar(); audio.squeak?.();
+}
+function closeShopBar() { $('#hud').classList.remove('shopping'); $('#shopbar').classList.add('hidden'); }
+function goShopping() {
+  if (inGame()) { show('hud'); if (game.enterShop() || game.shopMode) openShopBar(); }
+  else startLevel(state.unlocked, { shop: true });
+}
+$('#btn-shop-hud').addEventListener('click', () => { audio.click(); goShopping(); });
+$('#btn-shop-home').addEventListener('click', () => { audio.click(); goShopping(); });
+$('#btn-leave-shop').addEventListener('click', () => { audio.click(); game.leaveShop(); closeShopBar(); });
+// tap the gear laid out on the counter to buy it
+$('#look-area').addEventListener('pointerup', (e) => {
+  if (!game.shopMode) return;
+  const id = game.pickShopItem((e.clientX / innerWidth) * 2 - 1, -(e.clientY / innerHeight) * 2 + 1);
+  if (id) buyGear(id);
+});
 function renderItems() {
   $('#items-grid').innerHTML = GEAR.map((g) => {
     const owned = state.owned[g.id], on = state.item === g.id;
@@ -144,8 +178,8 @@ function refreshGameItem() {
 }
 
 // ---------- loading & starting cities ----------
-function startLevel(i) {
-  hideOverlay();
+function startLevel(i, opts = {}) {
+  hideOverlay(); closeShopBar();
   show('loading');
   const t0 = performance.now();
   requestAnimationFrame(() => requestAnimationFrame(() => {
@@ -154,6 +188,7 @@ function startLevel(i) {
     setTimeout(() => {
       show('hud');
       const L = LEVELS[i];
+      if (opts.shop && game.enterShop()) { openShopBar(); return; }
       if (L.moon) {
         // reaching the moon means you've beaten the game
         const first = !state.moonDone; state.moonDone = true; save();

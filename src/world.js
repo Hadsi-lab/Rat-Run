@@ -326,6 +326,29 @@ function buildingBlock(w, L, M, cx, cz, br, itype = null) {
   if (br() < 0.5) { const x = cx + (br() - 0.5) * 16, z = cz + (br() < 0.5 ? -10.2 : 10.2); if (!w.nearDoor(x, z)) w.mesh(new THREE.CylinderGeometry(0.35, 0.3, 0.9, 12), M.bin, x, CURB + 0.45, z); if (!w.nearDoor(x, z)) w.col(x - 0.35, x + 0.35, z - 0.35, z + 0.35, 0, CURB + 0.9); }
 }
 
+// the market square with the shopkeeper's stall (the stall faces -z; you stand in front of the counter)
+function marketStall(w, x, z, cloth, ground = null) {
+  const wood = kmat('#8b5a2b', { roughness: 0.9 }), dark = kmat('#5a3b22', { roughness: 0.9 });
+  if (ground) w.box(x, 0, z, B, CURB, B, ground, { cast: false });
+  const y = ground ? CURB : 0;
+  w.box(x, y, z, 5.4, 0.95, 1.2, wood);                                   // counter
+  w.box(x, y + 0.95, z, 5.6, 0.08, 1.35, dark, { collide: false });
+  w.box(x, y, z + 1.9, 5.4, 0.75, 1.6, dark);                              // shopkeeper's box to stand on
+  w.box(x, y, z + 3.0, 5.6, 2.4, 0.3, wood);                               // back wall with shelves
+  for (const sh of [1.0, 1.7]) w.box(x, y + sh, z + 2.75, 5.4, 0.08, 0.4, dark, { collide: false });
+  for (const sx of [-2.7, 2.7]) for (const sz of [-0.5, 3.0]) w.mesh(new THREE.CylinderGeometry(0.08, 0.08, 3.6, 8), dark, x + sx, y + 1.8, z + sz);
+  const stripe = kmat(cloth);
+  for (let i = 0; i < 8; i++) w.box(x - 2.8 + i * 0.8 + 0.4, y + 3.55, z + 1.25, 0.8, 0.08, 4.4, i % 2 ? stripe : kmat('#f4f1ea'), { collide: false });
+  for (let i = 0; i < 4; i++) w.mesh(new THREE.SphereGeometry(0.2, 10, 8), kmat('#ffd447', { emissive: '#5a4300', emissiveIntensity: 0.3 }), x - 2 + i * 1.3, y + 1.3, z + 2.75);
+  w.shop = { x, z, y, standX: x, standZ: z - 1.6, keeperX: x, keeperZ: z + 1.7, keeperY: y + 0.75, cloth };
+}
+function marketBlock(w, L, M, cx, cz) {
+  marketStall(w, cx, cz - 2, L.buildings[1] === '#f4efe6' ? '#2a6f97' : '#c1121f', M.walk);
+  for (const [x, z] of [[-8, -8], [8, -8], [-8, 7], [8, 7]]) tree(w, M, cx + x, cz + z, 0.85);
+  bench(w, M, cx - 5, cz + 6); bench(w, M, cx + 5, cz + 6);
+  for (let i = 0; i < 6; i++) w.cheese(cx - 7.5 + i * 3, cz - 7);
+}
+
 // trees along the footpath and local street details (phone boxes, hydrants, stalls...)
 function streetLife(w, L, cx, cz, br) {
   const edges = [[0, -1], [0, 1], [-1, 0], [1, 0]];
@@ -588,6 +611,7 @@ export function buildCity(L, idx, hasKey = true, borders = []) {
   // famous places go in fixed blocks; by the water when the city has a waterfront
   const slots = waterSouth ? [[2, 4], [2, 2], [3, 1]] : [[2, 2], [3, 1], [1, 3]];
   const lm = {}; (L.landmarks || []).forEach((id, n) => { if (slots[n]) lm[slots[n][0] * N + slots[n][1]] = id; });
+  const MARKET = 1 * N + 1; // the shopkeeper's market square, near where you start
   // pick the key block (never next to where you start, never on a landmark)
   const cands = [];
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (!(i >= 1 && i <= 2 && j >= 1 && j <= 2) && !lm[i * N + j]) cands.push([i, j]);
@@ -599,11 +623,12 @@ export function buildCity(L, idx, hasKey = true, borders = []) {
   // about 11 places per city you can go inside (every normal block that isn't a park, landmark or the key spot)
   const inside = {}, kinds = ['kitchen', 'shop', 'house', 'cafe', 'bakery', 'house', 'shop', 'kitchen', 'cafe', 'house', 'bakery'];
   const spots = [];
-  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (!parks[i * N + j] && !lm[i * N + j] && !(hasKey && i === ki && j === kj)) spots.push(i * N + j);
+  for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) if (!parks[i * N + j] && !lm[i * N + j] && i * N + j !== MARKET && !(hasKey && i === ki && j === kj)) spots.push(i * N + j);
   spots.sort(() => Math.random() - 0.5).slice(0, kinds.length).forEach((b, n) => { inside[b] = kinds[n]; });
   for (let i = 0; i < N; i++) for (let j = 0; j < N; j++) {
     const cx = blockC(i), cz = blockC(j), br = mulberry32(idx * 1000 + i * 31 + j * 7 + 1), b = i * N + j;
     if (lm[b]) landmark(w, L, M, cx, cz, lm[b]);
+    else if (b === MARKET) marketBlock(w, L, M, cx, cz);
     else if (hasKey && i === ki && j === kj) ({ roof: keyRoof, maze: keyMaze, hole: keyHole })[L.strategy](w, L, M, cx, cz, br);
     else if (parks[b]) parkBlock(w, M, cx, cz, br);
     else buildingBlock(w, L, M, cx, cz, br, inside[b]);
@@ -718,6 +743,7 @@ function addBorder(w, side, open, name, to) {
 
 // ---------- the cheese moon ----------
 export function buildMoon() {
+  resetKit();
   const w = new World(); w.sky = '#05010f'; w.fog = null; w.gravity = 0.4; w.moon = true; w.radius = 105;
   const cheeseT = cheeseCanvas('#f7cf48', '#e2a91a', 14, 256); cheeseT.repeat.set(30, 30);
   const ground = new THREE.Mesh(new THREE.CircleGeometry(170, 64), new THREE.MeshStandardMaterial({ map: cheeseT, roughness: 0.8 }));
@@ -770,6 +796,7 @@ export function buildMoon() {
   }
   const wave = new THREE.Mesh(new THREE.CapsuleGeometry(0.09, 0.5, 4, 8), green); wave.position.set(0.5, 1.0, 0); alien.add(wave);
   w.anim.push((t) => { star.position.y = 7 + Math.sin(t) * 0.6; star.rotation.y = t * 0.3; wave.rotation.z = 2.2 + Math.sin(t * 6) * 0.5; });
+  marketStall(w, 0, -16, '#7b2cbf'); // even the moon has a shop
   // GIANT cheeses everywhere: wedges as big as houses, huge wheels and slices to climb on
   const giantM = new THREE.MeshStandardMaterial({ map: cheeseCanvas('#ffd447', '#e2a91a', 14, 256), roughness: 0.6, emissive: '#3a2a00', emissiveIntensity: 0.2 });
   const rindM = std('#e8a910', { roughness: 0.7 });

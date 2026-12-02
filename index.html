@@ -56,7 +56,7 @@
         <nav class="side-nav">
           <button data-go="settings">⚙️ Settings</button>
           <button data-go="map">🗺️ Map</button>
-          <button data-go="shop">🛒 Shop</button>
+          <button id="btn-shop-home">🛒 Shop</button>
         </nav>
       </div>
       <div class="preview-slot" id="home-slot" role="button" aria-label="Customise your rat"><div class="tap-hint">Tap your rat to customise ✏️</div></div>
@@ -133,10 +133,17 @@
       <nav class="side-nav hud-nav">
         <button data-go="settings">⚙️ Settings</button>
         <button data-go="map">🗺️ Map</button>
-        <button data-go="shop">🛒 Shop</button>
+        <button id="btn-shop-hud">🛒 Shop</button>
         <button id="btn-pov">👁️ POV</button>
       </nav>
       <div id="banner"></div>
+      <div id="shopbar" class="hidden">
+        <div class="speech" id="shop-speech"></div>
+        <div class="shopbar-panel">
+          <div class="shopbar-top"><b>🛒 Rat Market</b><div class="pill cheese-pill">🧀 <span class="cheese-count">0</span></div><button class="small-btn" id="btn-leave-shop">Leave shop ✕</button></div>
+          <div class="shopbar-items" id="shopbar-items"></div>
+        </div>
+      </div>
       <div class="joy" id="joy-move"><div class="knob"></div></div>
       <div class="joy" id="joy-look"><div class="knob">👀</div></div>
       <div class="action-btns">

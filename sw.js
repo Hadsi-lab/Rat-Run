@@ -1,12 +1,12 @@
 // Lets Rat Run install like an app and keep working offline.
 // Bump VERSION whenever the game changes so phones pick up the new files.
-const VERSION = 'ratrun-v4';
+const VERSION = 'ratrun-v5';
 const FILES = [
   './', 'index.html', 'style.css', 'manifest.webmanifest',
   'lib/three.module.js', 'lib/BufferGeometryUtils.js',
   'src/main.js', 'src/state.js', 'src/items.js', 'src/audio.js', 'src/rat.js', 'src/world.js', 'src/game.js', 'src/input.js',
   'src/customise.js', 'src/cutscene.js', 'src/chef.js', 'src/globe.js', 'src/animals.js', 'src/profile.js', 'src/interior.js',
-  'src/cities.js', 'src/landmarks.js',
+  'src/cities.js', 'src/landmarks.js', 'src/ratfolk.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/icon-maskable-512.png', 'icons/apple-touch-icon.png',
 ];
 

@@ -248,3 +248,18 @@ body.space::before { content: ""; position: fixed; inset: 0; background-image:
 /* quick fade when walking between cities */
 #fade { position: fixed; inset: 0; background: #e8fbff; opacity: 0; pointer-events: none; transition: opacity .25s; z-index: 6; }
 #fade.on { opacity: 1; }
+
+/* ---------- the market stall ---------- */
+#shopbar { position: absolute; inset: 0; pointer-events: none; display: flex; flex-direction: column; justify-content: space-between; }
+#shopbar.hidden { display: none; }
+#shopbar > * { pointer-events: auto; }
+#hud.shopping .joy, #hud.shopping .action-btns, #hud.shopping .hud-nav, #hud.shopping #btn-pause { display: none; }
+.speech { align-self: center; margin-top: calc(max(10px, env(safe-area-inset-top)) + 56px); background: #fff; border: 3px solid var(--ink); border-radius: 18px; padding: 6px 16px; font-weight: 800; font-size: 18px; box-shadow: 0 4px 0 var(--ink); position: relative; max-width: calc(100% - 32px); text-align: center; }
+.speech::after { content: ""; position: absolute; left: 50%; bottom: -14px; border: 10px solid transparent; border-top-color: var(--ink); transform: translateX(-50%); }
+.shopbar-panel { background: var(--paper); border-top: 3px solid var(--ink); border-radius: 18px 18px 0 0; padding: 10px 12px max(10px, env(safe-area-inset-bottom)); }
+.shopbar-top { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+.shopbar-top b { flex: 1; font-size: 18px; }
+.shopbar-items { display: flex; gap: 8px; overflow-x: auto; padding-bottom: 6px; touch-action: pan-x; }
+.shopbar-items .shop-card { flex: 0 0 132px; padding: 6px; }
+.shopbar-items .shop-card .ic { font-size: 32px; }
+.shopbar-items .shop-card small { font-size: 11px; min-height: 3.6em; }

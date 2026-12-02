@@ -6,7 +6,8 @@ import { buildRat, animateRat } from './rat.js';
 import { buildChef, animateChef } from './chef.js';
 import { buildCat, buildDog, buildHuman, animateAnimal, animateHuman } from './animals.js';
 import { state, save, itemOn, gearObj } from './state.js';
-import { LEVELS } from './items.js';
+import { keeperLook, randomRatLook, SQUEAKS } from './ratfolk.js';
+import { LEVELS, GEAR } from './items.js';
 import { readInput, resetInput } from './input.js';
 import * as audio from './audio.js';
 
@@ -47,7 +48,7 @@ export class Game {
     this.sun.shadow.bias = -0.0004; this.sun.shadow.normalBias = 0.02;
     this.scene.add(this.hemi, this.sun, this.sun.target);
     this.paused = false; this.running = false; this.pov = false;
-    this.enemies = []; this.people = [];
+    this.enemies = []; this.people = []; this.rats = []; this.keeper = null; this.shopMode = false;
   }
 
   // arrive = { side: 'east'|'west', z } when walking in through a border
@@ -84,6 +85,35 @@ export class Game {
       if (room.enemy === 'cook') model.root.scale.setScalar(0.9);
       this.enemies.push({ kind: room.enemy, P: KINDS[room.enemy], model, home: room.patrol[0], patrol: room.patrol, pi: 0, room, pos: new THREE.Vector3(), mode: 'patrol', stuck: 0, high: 0, side: 0, chaseT: 0, bored: 0 });
       this.scene.add(model.root);
+    }
+    // the shopkeeper behind his stall
+    if (w.shop) {
+      this.keeper = buildRat(keeperLook(L.moon ? 'moon' : L.id));
+      this.keeper.root.position.set(w.shop.keeperX, w.shop.keeperY, w.shop.keeperZ); this.keeper.root.rotation.y = Math.PI;
+      this.scene.add(this.keeper.root);
+      // the gear for sale, laid out on the counter
+      this.shopItems = [];
+      GEAR.forEach((g, i) => {
+        const c = document.createElement('canvas'); c.width = c.height = 128; const x = c.getContext('2d');
+        x.font = '96px serif'; x.textAlign = 'center'; x.textBaseline = 'middle'; x.fillText(g.icon, 64, 70);
+        const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace;
+        const sp = new THREE.Sprite(new THREE.SpriteMaterial({ map: t })); sp.scale.set(0.55, 0.55, 1);
+        sp.position.set(w.shop.x - 2.1 + i * 0.84, w.shop.y + 1.3, w.shop.z - 0.4); sp.userData.gear = g.id;
+        this.scene.add(sp); this.shopItems.push(sp);
+      });
+    }
+    // other rats hanging out around town: some scurry about, some just chill
+    const loops = w.walkLoops;
+    for (let i = 0; i < 10; i++) {
+      const model = buildRat(randomRatLook()); this.scene.add(model.root);
+      const runner = i % 2 === 0;
+      const r = { model, runner, wave: 0, bumpT: 0, pause: 0, phase: Math.random() * 6 };
+      if (loops.length) {
+        r.loop = i < 2 && w.shop ? { cx: w.shop.x, cz: w.shop.z + 2, r: 6.5 } : loops[Math.floor(Math.random() * loops.length)];
+        r.u = Math.random() * r.loop.r * 8; r.dir = Math.random() < 0.5 ? 1 : -1; r.speed = runner ? 3 + Math.random() * 2.5 : 0;
+      } else { const a = Math.random() * Math.PI * 2, d = 6 + Math.random() * 40; r.home = new THREE.Vector3(Math.cos(a) * d, 0, Math.sin(a) * d); r.speed = runner ? 2.5 : 0; r.u = 0; }
+      r.yaw = Math.random() * Math.PI * 2;
+      this.rats.push(r);
     }
     // people walking the footpaths
     for (let i = 0; i < (w.walkLoops.length ? 12 : 0); i++) {
@@ -139,7 +169,11 @@ export class Game {
     if (this.rat) { this.scene.remove(this.rat.root); disposeTree(this.rat.root); this.rat = null; }
     for (const e of this.enemies) { this.scene.remove(e.model.root); disposeTree(e.model.root); }
     for (const p of this.people) { this.scene.remove(p.model.root); disposeTree(p.model.root); }
-    this.enemies = []; this.people = [];
+    for (const r of this.rats) { this.scene.remove(r.model.root); disposeTree(r.model.root); }
+    if (this.keeper) { this.scene.remove(this.keeper.root); disposeTree(this.keeper.root); this.keeper = null; }
+    for (const sp of this.shopItems || []) { this.scene.remove(sp); sp.material.map.dispose(); sp.material.dispose(); }
+    this.shopItems = []; this.shopMode = false;
+    this.enemies = []; this.people = []; this.rats = [];
     this.removeBait();
     this.running = false;
   }
@@ -205,10 +239,81 @@ export class Game {
     else if (it === 'bait') { if (this.enemies.length) { this.removeBait(); this.dropBait(); this.cool = COOLDOWN.bait; audio.click(); } else this.hooks.toast('Nobody to trick here!'); }
   }
 
+  // ---- the shop: stand at the counter facing the shopkeeper ----
+  enterShop(walkedUp = false) {
+    const sh = this.world?.shop; if (!sh || this.shopMode) return false;
+    this.shopReturn = walkedUp ? { pos: new THREE.Vector3(sh.standX, sh.y, sh.standZ - 2.6), facing: Math.PI, camYaw: Math.PI } : { pos: this.pos.clone(), facing: this.facing, camYaw: this.camYaw };
+    this.pos.set(sh.standX, sh.y, sh.standZ); this.vy = 0; this.facing = 0; this.duck = false; this.setRiding(false);
+    this.shopMode = true; this.keeperWave = 1.5; resetInput();
+    return true;
+  }
+  leaveShop() {
+    if (!this.shopMode) return;
+    const r = this.shopReturn; this.pos.copy(r.pos); this.facing = r.facing; this.camYaw = r.camYaw; this.camPitch = 0.38;
+    this.shopMode = false; this.inv = 1.5; this.shopCool = 2; resetInput();
+  }
+  // tapping something on the counter: which item was it?
+  pickShopItem(nx, ny) {
+    if (!this.shopMode || !this.shopItems?.length) return null;
+    this.ray.setFromCamera(new THREE.Vector2(nx, ny), this.camera); this.ray.far = 50;
+    const hit = this.ray.intersectObjects(this.shopItems, false)[0];
+    return hit ? hit.object.userData.gear : null;
+  }
+  animateFolk(dt) {
+    const w = this.world, p = this.pos;
+    if (this.keeper) {
+      this.keeperWave = Math.max(0, (this.keeperWave || 0) - dt);
+      const k = this.keeper; animateRat(k, this.t, 0, false);
+      k.pivot.rotation.x = -1.15; // standing up on his back legs behind the counter
+      k.legFL.rotation.x = -0.7 + Math.sin(this.t * 2) * 0.15; k.legFR.rotation.x = this.keeperWave > 0 ? -2.0 + Math.sin(this.t * 9) * 0.4 : -0.7 - Math.sin(this.t * 2) * 0.15;
+      k.legHL.rotation.x = k.legHR.rotation.x = 1.05;
+      k.head.rotation.x = 0.85; k.head.rotation.y = Math.sin(this.t * 0.8) * 0.25;
+    }
+    for (const it of this.shopItems || []) it.position.y = w.shop.y + 1.3 + Math.sin(this.t * 2 + it.position.x) * 0.05;
+    for (const r of this.rats) {
+      const m = r.model; let move = 0;
+      r.pause = Math.max(0, r.pause - dt); r.wave = Math.max(0, r.wave - dt); r.bumpT = Math.max(0, r.bumpT - dt);
+      if (r.loop) {
+        if (r.speed && !r.pause) {
+          const lp = r.loop, P = lp.r * 8; r.u = (r.u + r.dir * r.speed * dt + P) % P; move = 1;
+          if (Math.random() < dt * 0.15) r.pause = 1 + Math.random() * 2;            // stop for a sniff now and then
+        }
+        const lp = r.loop, side = Math.floor(r.u / (lp.r * 2)), f = (r.u % (lp.r * 2)) - lp.r;
+        const [x, z, yaw] = [[lp.cx + f, lp.cz - lp.r, Math.PI / 2], [lp.cx + lp.r, lp.cz + f, 0], [lp.cx - f, lp.cz + lp.r, -Math.PI / 2], [lp.cx - lp.r, lp.cz - f, Math.PI]][side];
+        m.root.position.set(x, 0.15, z); if (r.speed) m.root.rotation.y = r.dir > 0 ? yaw : yaw + Math.PI; else m.root.rotation.y = r.yaw;
+      } else {
+        if (r.speed && !r.pause) { r.u += dt * 0.4; move = 1; m.root.position.set(r.home.x + Math.cos(r.u) * 6, 0, r.home.z + Math.sin(r.u) * 6); m.root.rotation.y = -r.u; }
+        else if (!r.speed) { m.root.position.copy(r.home); m.root.rotation.y = r.yaw; }
+      }
+      const near = Math.abs(m.root.position.x - p.x) < 45 && Math.abs(m.root.position.z - p.z) < 45;
+      m.root.visible = near;
+      if (!near) continue;
+      animateRat(m, this.t + r.phase, move, false, { wave: !r.speed || r.wave > 0 });
+      // bump into them for a friendly hello
+      const dx = p.x - m.root.position.x, dz = p.z - m.root.position.z, d = Math.hypot(dx, dz);
+      if (!this.shopMode && d < 0.75 && Math.abs(p.y - m.root.position.y) < 0.8) {
+        if (r.bumpT <= 0) { r.bumpT = 4; r.wave = 2; r.pause = 2; this.hooks.toast(SQUEAKS[Math.floor(Math.random() * SQUEAKS.length)]); audio.squeak?.(); }
+        const k = (0.75 - d) / (d || 1); p.x += dx * k; p.z += dz * k;
+      }
+    }
+  }
+
   update(dt) {
     if (!this.running || this.paused) return;
     dt = Math.min(dt, 0.05); this.t += dt;
     const w = this.world, p = this.pos, inp = readInput(), s = state.look.size || 1;
+    if (this.shopMode) {
+      // at the counter: the rat waits, the shopkeeper chats, the camera looks over your shoulder at him
+      const r = this.rat; r.root.position.copy(p); r.root.rotation.y = 0; r.root.visible = true; r.rig.scale.setScalar(s);
+      animateRat(r, this.t, 0, false);
+      this.animateFolk(dt); for (const f of w.anim) f(this.t);
+      const sh = w.shop;
+      this.camera.position.set(sh.standX + 0.9, sh.y + 2.5, sh.standZ - 3.4);
+      this.camera.lookAt(sh.keeperX, sh.y + 1.75, sh.keeperZ - 0.4);
+      this.sun.position.set(p.x + 30, p.y + 55, p.z + 20); this.sun.target.position.copy(p);
+      return;
+    }
+    this.shopCool = Math.max(0, (this.shopCool || 0) - dt);
     this.cool = Math.max(0, this.cool - dt); this.magnetT = Math.max(0, this.magnetT - dt); this.sniffT = Math.max(0, this.sniffT - dt);
     this.inv = Math.max(0, this.inv - dt); this.stun = Math.max(0, this.stun - dt); this.squashT = Math.max(0, this.squashT - dt);
 
@@ -361,6 +466,12 @@ export class Game {
     // which building are we in?
     const room = w.interiors.find((b) => p.x > b.bounds.minX && p.x < b.bounds.maxX && p.z > b.bounds.minZ && p.z < b.bounds.maxZ) || null;
     if (room !== this.room) { this.room = room; if (room) this.hooks.toast(`${room.icon} You snuck into ${room.type === 'house' ? room.name : `the ${room.name}`}!`); }
+
+    // other rats and the shopkeeper
+    this.animateFolk(dt);
+    if (w.shop && this.shopCool <= 0 && Math.abs(p.x - w.shop.standX) < 2.4 && p.z > w.shop.standZ - 0.6 && p.z < w.shop.standZ + 0.3 && p.y < w.shop.y + 0.5) {
+      if (this.enterShop(true)) this.hooks.onShop?.();
+    }
 
     // the chef, cats and dogs
     let chasing = false;
